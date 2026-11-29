@@ -12,7 +12,15 @@ var db = sql.AddDatabase("tito");                   // the database our API uses
 // Run the API project; the path is relative to this AppHost folder.
 var api = builder.AddDotnetProject("api", "../Tito.Api/Tito.Api.csproj")
     .WithReference(db)                              // injects ConnectionStrings__tito into the API
-    .WaitFor(db);                                   // start the API only when SQL is healthy
+    .WaitFor(db)                                    // start the API only when SQL is healthy
+    // A button on the API in the Aspire dashboard: POSTs to the dev-only seeding endpoint.
+    .WithHttpCommand("/api/dev/seed-demo", "Seed demo data", endpointName: "https", commandName: "seed-demo",
+        commandOptions: new HttpCommandOptions
+        {
+            Description = "Replace the EMP-* demo employees with fresh October-November attendance.",
+            ConfirmationMessage = "Recreate the 20 demo employees (EMP-001..EMP-020) and their attendance?",
+            IconName = "DatabaseArrowUp",
+        });
 
 // The Angular app: runs `npm install`, then `npm run start:aspire` (ng serve).
 builder.AddJavaScriptApp("web", "../../web/tito-web", "start:aspire")

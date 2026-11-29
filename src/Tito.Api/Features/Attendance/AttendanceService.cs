@@ -87,22 +87,28 @@ public sealed class AttendanceService(TitoDbContext db, CompanyClock clock, ILog
         return ToStatus(code, employee.FullName, record);
     }
 
-    /// <summary>All employees with today's status, for the /list board.</summary>
-    public async Task<TodayBoardResponse> GetTodayBoardAsync(CancellationToken ct)
+    /// <summary>Everyone employed by <paramref name="date"/> (default today) with that day's status, for /list.</summary>
+    public async Task<BoardResponse> GetBoardAsync(DateOnly? date, CancellationToken ct)
     {
         var today = clock.Today;
-        var now = clock.UtcNow;
+        var day = date ?? today;
+        if (day > today)
+            throw new DomainException(DomainError.Validation, "The board can't show a future date.");
 
-        // One SQL query: every employee + (at most one) record for today.
+        var now = clock.UtcNow;
+        var dayEndsUtc = clock.StartOfDayUtc(day.AddDays(1));   // people created after this didn't work here yet
+
+        // One SQL query: every employee who existed that day + (at most one) record for that day.
         var rows = await db.Employees
             .AsNoTracking()                         // read-only: skip change tracking (faster)
+            .Where(e => e.CreatedAtUtc < dayEndsUtc)
             .OrderBy(e => e.FullName)
             .Select(e => new
             {
                 e.EmployeeCode,
                 e.FullName,
                 Record = db.AttendanceRecords
-                    .Where(a => a.EmployeeId == e.Id && a.WorkDate == today)
+                    .Where(a => a.EmployeeId == e.Id && a.WorkDate == day)
                     .Select(a => new { a.TimeInUtc, a.TimeOutUtc })
                     .FirstOrDefault(),
             })
@@ -111,17 +117,22 @@ public sealed class AttendanceService(TitoDbContext db, CompanyClock clock, ILog
         var employees = rows
             .Select(r =>
             {
-                var status = r.Record is null ? AttendanceStatus.Absent
-                    : r.Record.TimeOutUtc is null ? AttendanceStatus.Working
-                    : AttendanceStatus.Done;
-                var worked = r.Record is null ? 0
-                    : Minutes((r.Record.TimeOutUtc ?? now) - r.Record.TimeInUtc);
-                return new EmployeeTodayResponse(
-                    r.EmployeeCode, r.FullName, status, r.Record?.TimeInUtc, r.Record?.TimeOutUtc, worked);
+                if (r.Record is null)
+                    return new BoardEmployeeResponse(r.EmployeeCode, r.FullName, AttendanceStatus.Absent, null, null, 0);
+
+                var status = AttendanceRecord.StatusOn(day, r.Record.TimeOutUtc, today);
+                var worked = status switch
+                {
+                    AttendanceStatus.Done => Minutes(r.Record.TimeOutUtc!.Value - r.Record.TimeInUtc),
+                    AttendanceStatus.Working => Minutes(now - r.Record.TimeInUtc),
+                    _ => 0,                         // missed time-out: unknown, don't guess
+                };
+                return new BoardEmployeeResponse(
+                    r.EmployeeCode, r.FullName, status, r.Record.TimeInUtc, r.Record.TimeOutUtc, worked);
             })
             .ToList();
 
-        return new TodayBoardResponse(today, now, employees);
+        return new BoardResponse(day, today, now, employees);
     }
 
     // ---------- helpers ----------

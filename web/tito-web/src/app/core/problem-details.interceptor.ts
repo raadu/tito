@@ -1,6 +1,5 @@
 import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
-import { inject } from '@angular/core';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { Injector, inject } from '@angular/core';
 import { catchError, throwError } from 'rxjs';
 
 /** The parts of an RFC 7807 ProblemDetails body we display. */
@@ -32,17 +31,22 @@ async function readBody(error: HttpErrorResponse): Promise<unknown> {
   }
 }
 
+/**
+ * Loads the snackbar code only when the first error happens (dynamic import), so the
+ * overlay system isn't in the first-load bundle of every page. Later errors reuse the cached module.
+ */
+async function showProblem(injector: Injector, error: HttpErrorResponse): Promise<void> {
+  const [body, { MatSnackBar }] = await Promise.all([readBody(error), import('@angular/material/snack-bar')]);
+  injector.get(MatSnackBar).open(problemMessage(error.status, body), 'Close', { duration: 6000 });
+}
+
 /** Shows every failed API call's ProblemDetails message in a snackbar, then rethrows. */
 export const problemDetailsInterceptor: HttpInterceptorFn = (req, next) => {
-  const snackBar = inject(MatSnackBar);
+  const injector = inject(Injector); // captured now: inject() only works synchronously here
 
   return next(req).pipe(
     catchError((error: unknown) => {
-      if (error instanceof HttpErrorResponse) {
-        void readBody(error).then((body) =>
-          snackBar.open(problemMessage(error.status, body), 'Close', { duration: 6000 }),
-        );
-      }
+      if (error instanceof HttpErrorResponse) void showProblem(injector, error);
       return throwError(() => error); // keep the error flowing to the caller
     }),
   );

@@ -17,7 +17,7 @@ export const API_BASE_URL = new InjectionToken<string>('API_BASE_URL');
 @Injectable({
     providedIn: 'root'
 })
-export class EmployeesClient {
+export class StatsClient {
     private http: HttpClient;
     private baseUrl: string;
     protected jsonParseReviver: ((key: string, value: any) => any) | undefined = undefined;
@@ -28,11 +28,21 @@ export class EmployeesClient {
     }
 
     /**
-     * Every known employee with today's status (Absent / Working / Done) for the /list board.
+     * Summary, per-day and per-employee statistics for a date range (inclusive).
+     * @param from (optional) First day, e.g. 2026-11-01. Defaults to 29 days before to.
+     * @param to (optional) Last day, e.g. 2026-11-30. Defaults to today (company time zone).
      * @return OK
      */
-    today(): Observable<TodayBoardResponse> {
-        let url_ = this.baseUrl + "/api/employees/today";
+    stats(from?: string | undefined, to?: string | undefined): Observable<StatsReport> {
+        let url_ = this.baseUrl + "/api/stats?";
+        if (from === null)
+            throw new globalThis.Error("The parameter 'from' cannot be null.");
+        else if (from !== undefined)
+            url_ += "from=" + encodeURIComponent("" + from) + "&";
+        if (to === null)
+            throw new globalThis.Error("The parameter 'to' cannot be null.");
+        else if (to !== undefined)
+            url_ += "to=" + encodeURIComponent("" + to) + "&";
         url_ = url_.replace(/[?&]$/, "");
 
         let options_ : any = {
@@ -44,20 +54,20 @@ export class EmployeesClient {
         };
 
         return this.http.request("get", url_, options_).pipe(_observableMergeMap((response_ : any) => {
-            return this.processToday(response_);
+            return this.processStats(response_);
         })).pipe(_observableCatch((response_: any) => {
             if (response_ instanceof HttpResponseBase) {
                 try {
-                    return this.processToday(response_ as any);
+                    return this.processStats(response_ as any);
                 } catch (e) {
-                    return _observableThrow(e) as any as Observable<TodayBoardResponse>;
+                    return _observableThrow(e) as any as Observable<StatsReport>;
                 }
             } else
-                return _observableThrow(response_) as any as Observable<TodayBoardResponse>;
+                return _observableThrow(response_) as any as Observable<StatsReport>;
         }));
     }
 
-    protected processToday(response: HttpResponseBase): Observable<TodayBoardResponse> {
+    protected processStats(response: HttpResponseBase): Observable<StatsReport> {
         const status = response.status;
         const responseBlob =
             response instanceof HttpResponse ? response.body :
@@ -67,8 +77,152 @@ export class EmployeesClient {
         if (status === 200) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
             let result200: any = null;
-            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as TodayBoardResponse;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as StatsReport;
             return _observableOf(result200);
+            }));
+        } else if (status === 400) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result400: any = null;
+            result400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Bad Request", status, _responseText, _headers, result400);
+            }));
+        } else if (status !== 200 && status !== 204) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            }));
+        }
+        return _observableOf(null as any);
+    }
+
+    /**
+     * Top-5 lists (most present, most absent, most overtime days, least hours) for a rolling period.
+     * @param period (optional) Week (7 days), Month (30), Quarter (90) or Year (365), all ending today.
+     * @return OK
+     */
+    leaderboard(period?: LeaderboardPeriod | undefined): Observable<Leaderboards> {
+        let url_ = this.baseUrl + "/api/stats/leaderboard?";
+        if (period === null)
+            throw new globalThis.Error("The parameter 'period' cannot be null.");
+        else if (period !== undefined)
+            url_ += "period=" + encodeURIComponent("" + period) + "&";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_ : any = {
+            observe: "response",
+            responseType: "blob",
+            headers: new HttpHeaders({
+                "Accept": "application/json"
+            })
+        };
+
+        return this.http.request("get", url_, options_).pipe(_observableMergeMap((response_ : any) => {
+            return this.processLeaderboard(response_);
+        })).pipe(_observableCatch((response_: any) => {
+            if (response_ instanceof HttpResponseBase) {
+                try {
+                    return this.processLeaderboard(response_ as any);
+                } catch (e) {
+                    return _observableThrow(e) as any as Observable<Leaderboards>;
+                }
+            } else
+                return _observableThrow(response_) as any as Observable<Leaderboards>;
+        }));
+    }
+
+    protected processLeaderboard(response: HttpResponseBase): Observable<Leaderboards> {
+        const status = response.status;
+        const responseBlob =
+            response instanceof HttpResponse ? response.body :
+            (response as any).error instanceof Blob ? (response as any).error : undefined;
+
+        let _headers: any = {}; if (response.headers) { for (let key of response.headers.keys()) { _headers[key] = response.headers.get(key); }}
+        if (status === 200) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as Leaderboards;
+            return _observableOf(result200);
+            }));
+        } else if (status === 400) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result400: any = null;
+            result400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Bad Request", status, _responseText, _headers, result400);
+            }));
+        } else if (status !== 200 && status !== 204) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            }));
+        }
+        return _observableOf(null as any);
+    }
+}
+
+@Injectable({
+    providedIn: 'root'
+})
+export class EmployeesClient {
+    private http: HttpClient;
+    private baseUrl: string;
+    protected jsonParseReviver: ((key: string, value: any) => any) | undefined = undefined;
+
+    constructor(@Inject(HttpClient) http: HttpClient, @Optional() @Inject(API_BASE_URL) baseUrl?: string) {
+        this.http = http;
+        this.baseUrl = baseUrl ?? "";
+    }
+
+    /**
+     * Every employee with their status (Absent / Working / Done / MissedTimeOut) on one day, for the /list board.
+     * @param date (optional) The day to show, e.g. 2026-10-22. Defaults to today; future dates are rejected.
+     * @return OK
+     */
+    board(date?: string | undefined): Observable<BoardResponse> {
+        let url_ = this.baseUrl + "/api/employees/board?";
+        if (date === null)
+            throw new globalThis.Error("The parameter 'date' cannot be null.");
+        else if (date !== undefined)
+            url_ += "date=" + encodeURIComponent("" + date) + "&";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_ : any = {
+            observe: "response",
+            responseType: "blob",
+            headers: new HttpHeaders({
+                "Accept": "application/json"
+            })
+        };
+
+        return this.http.request("get", url_, options_).pipe(_observableMergeMap((response_ : any) => {
+            return this.processBoard(response_);
+        })).pipe(_observableCatch((response_: any) => {
+            if (response_ instanceof HttpResponseBase) {
+                try {
+                    return this.processBoard(response_ as any);
+                } catch (e) {
+                    return _observableThrow(e) as any as Observable<BoardResponse>;
+                }
+            } else
+                return _observableThrow(response_) as any as Observable<BoardResponse>;
+        }));
+    }
+
+    protected processBoard(response: HttpResponseBase): Observable<BoardResponse> {
+        const status = response.status;
+        const responseBlob =
+            response instanceof HttpResponse ? response.body :
+            (response as any).error instanceof Blob ? (response as any).error : undefined;
+
+        let _headers: any = {}; if (response.headers) { for (let key of response.headers.keys()) { _headers[key] = response.headers.get(key); }}
+        if (status === 200) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as BoardResponse;
+            return _observableOf(result200);
+            }));
+        } else if (status === 400) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result400: any = null;
+            result400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Bad Request", status, _responseText, _headers, result400);
             }));
         } else if (status !== 200 && status !== 204) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
@@ -312,6 +466,12 @@ export class AttendanceClient {
     }
 }
 
+export interface ArrivalBucket {
+    from: string;
+    count: number;
+    isLate: boolean;
+}
+
 /** Body for both POST /time-in and POST /time-out. */
 export interface AttendanceRequest {
     employeeCode: string;
@@ -324,6 +484,7 @@ export enum AttendanceStatus {
     Absent = "Absent",
     Working = "Working",
     Done = "Done",
+    MissedTimeOut = "MissedTimeOut",
 }
 
 /** One employee's state for today. Drives the Time In / Time Out button. */
@@ -341,13 +502,67 @@ export interface AttendanceStatusResponse {
 }
 
 /** One row on the /list status board. */
-export interface EmployeeTodayResponse {
+export interface BoardEmployeeResponse {
     employeeCode: string;
     fullName: string;
     status: AttendanceStatus;
     timeInUtc: string | null;
     timeOutUtc: string | null;
     workedMinutes: number;
+}
+
+/** The /list board for one day, with server time for live counters. */
+export interface BoardResponse {
+    date: string;
+    today: string;
+    serverNowUtc: string;
+    employees: BoardEmployeeResponse[];
+}
+
+export interface DailyStats {
+    date: string;
+    isWorkday: boolean;
+    present: number;
+    absent: number;
+    late: number;
+    missedTimeOuts: number;
+    averageWorkedMinutes: number | null;
+}
+
+export interface EmployeeStats {
+    employeeCode: string;
+    fullName: string;
+    daysPresent: number;
+    daysAbsent: number;
+    totalWorkedMinutes: number;
+    averageWorkedMinutes: number | null;
+    averageArrival: string | null;
+    lateArrivals: number;
+    missedTimeOuts: number;
+    overtimeDays: number;
+}
+
+export interface LeaderboardEntry {
+    employeeCode: string;
+    fullName: string;
+    value: number;
+}
+
+export enum LeaderboardPeriod {
+    Week = "Week",
+    Month = "Month",
+    Quarter = "Quarter",
+    Year = "Year",
+}
+
+export interface Leaderboards {
+    period: LeaderboardPeriod;
+    from: string;
+    to: string;
+    mostPresent: LeaderboardEntry[];
+    mostAbsent: LeaderboardEntry[];
+    mostOvertime: LeaderboardEntry[];
+    leastHours: LeaderboardEntry[];
 }
 
 export interface ProblemDetails {
@@ -358,11 +573,26 @@ export interface ProblemDetails {
     instance?: string | null;
 }
 
-/** The whole /list board, with server time for live counters. */
-export interface TodayBoardResponse {
-    today: string;
-    serverNowUtc: string;
-    employees: EmployeeTodayResponse[];
+export interface StatsReport {
+    summary: StatsSummary;
+    daily: DailyStats[];
+    employees: EmployeeStats[];
+    arrivals: ArrivalBucket[];
+}
+
+export interface StatsSummary {
+    from: string;
+    to: string;
+    employees: number;
+    workdays: number;
+    presentDays: number;
+    absentDays: number;
+    attendanceRate: number | null;
+    averageWorkedMinutes: number | null;
+    averageArrival: string | null;
+    lateArrivals: number;
+    missedTimeOuts: number;
+    lateAfter: string;
 }
 
 export class SwaggerException extends Error {

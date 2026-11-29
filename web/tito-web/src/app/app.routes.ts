@@ -10,5 +10,7 @@ export const routes: Routes = [
     canActivate: [requireEmployee],
     loadComponent: () => import('./features/checkin/checkin').then((m) => m.Checkin),
   },
+  { path: 'list', title: 'TITO · Board', loadComponent: () => import('./features/board/board').then((m) => m.Board) },
+  { path: 'stats', loadChildren: () => import('./features/stats/stats.routes') }, // brings its own Chart.js setup
   { path: '**', redirectTo: '' }, // unknown URL -> home
 ];

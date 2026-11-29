@@ -1,0 +1,223 @@
+:host {
+  display: block;
+}
+
+.leaderboards {
+  gap: var(--tito-space-3);
+  padding: var(--tito-space-4);
+  transition: opacity 150ms ease;
+
+  &.is-loading {
+    opacity: 0.55;
+  }
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--tito-space-2);
+}
+
+.section-head {
+  h2,
+  p {
+    margin: 0;
+  }
+
+  h2 {
+    font: var(--mat-sys-title-small);
+    font-weight: 600;
+  }
+
+  p {
+    color: var(--mat-sys-on-surface-variant);
+    font: var(--mat-sys-body-small);
+  }
+}
+
+.periods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tito-space-1);
+
+  .pill {
+    min-height: 32px;
+    padding: 0 var(--tito-space-2);
+  }
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--tito-space-3);
+}
+
+.board {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tito-space-2);
+  min-width: 0;
+  padding: var(--tito-space-3);
+  border: 1px solid color-mix(in srgb, var(--mat-sys-outline-variant) 55%, transparent);
+  border-radius: var(--tito-radius-md);
+
+  header {
+    h3,
+    p {
+      margin: 0;
+    }
+
+    h3 {
+      font: var(--mat-sys-label-large);
+      font-weight: 600;
+    }
+
+    p {
+      color: var(--mat-sys-on-surface-variant);
+      font: var(--mat-sys-body-small);
+    }
+  }
+}
+
+.board--skeleton {
+  min-height: 260px;
+  border-color: transparent;
+  background: var(--mat-sys-surface-container);
+}
+
+ol {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+li {
+  display: grid;
+  grid-template-columns: 16px 32px minmax(0, 1fr) auto;
+  grid-template-areas:
+    'rank avatar who value'
+    '. . bar bar';
+  align-items: center;
+  column-gap: var(--tito-space-2);
+  row-gap: 4px;
+  padding: 6px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--mat-sys-outline-variant) 45%, transparent);
+
+  &:last-child {
+    border-bottom: 0;
+  }
+}
+
+.rank {
+  grid-area: rank;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-label-medium);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+li:first-child .rank {
+  color: var(--mat-sys-primary);
+  font-weight: 700;
+}
+
+.avatar {
+  grid-area: avatar;
+}
+
+.who {
+  grid-area: who;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+
+  strong,
+  small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  strong {
+    font: var(--mat-sys-label-large);
+    font-weight: 600;
+  }
+
+  small {
+    color: var(--mat-sys-on-surface-variant);
+    font: var(--mat-sys-body-small);
+  }
+}
+
+.value {
+  grid-area: value;
+  font: var(--mat-sys-label-large);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+// Thin bar under each name, scaled to the #1 entry in the same list.
+.bar {
+  grid-area: bar;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--mat-sys-surface-container-high);
+
+  span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--bar, var(--mat-sys-primary));
+  }
+}
+
+// Each list's bar uses the color the rest of the app gives that idea.
+.board[data-board='present'] {
+  --bar: var(--tito-chart-present);
+}
+
+.board[data-board='absent'] {
+  --bar: var(--tito-chart-absent);
+}
+
+.board[data-board='overtime'] {
+  --bar: var(--tito-chart-late);
+}
+
+.board[data-board='least'] {
+  --bar: var(--mat-sys-outline);
+}
+
+.none,
+.empty {
+  margin: 0;
+  padding: var(--tito-space-4) 0;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+  text-align: center;
+}
+
+@media (max-width: 1023.98px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 599.98px) {
+  .leaderboards {
+    padding: var(--tito-space-3);
+  }
+
+  .head .select {
+    width: 100%;
+  }
+
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

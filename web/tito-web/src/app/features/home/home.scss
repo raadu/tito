@@ -1,9 +1,32 @@
 :host {
   display: block;
   width: 100%;
-  max-width: var(--tito-page-width);
+  max-width: 800px;
+}
+
+// Desktop: employee list on the left, form on the right.
+.layout {
+  display: grid;
+  grid-template-columns: 320px minmax(0, 1fr);
+  gap: var(--tito-space-3);
+  align-items: start;
+}
+
+.layout__list {
+  height: 480px;
 }
 
 .card__actions {
   margin-top: var(--tito-space-2);
+}
+
+// Phones / narrow screens: list first (most people just tap their name), form below.
+@media (max-width: 719.98px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .layout__list {
+    height: 320px;
+  }
 }

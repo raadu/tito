@@ -1,0 +1,318 @@
+:host {
+  display: block;
+  align-self: flex-start; // a list grows downward: keep it at the top, not vertically centered
+  width: 100%;
+  max-width: 960px;
+}
+
+// Desktop columns, shared by the header row and every data row.
+$columns: minmax(0, 1fr) 148px 56px 56px 80px;
+
+.board {
+  gap: var(--tito-space-3);
+  padding: var(--tito-space-4);
+}
+
+// ---------- Header ----------
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--tito-space-2) var(--tito-space-4);
+
+  h1,
+  p {
+    margin: 0;
+  }
+
+  h1 {
+    font: var(--mat-sys-title-large);
+    font-weight: 600;
+  }
+
+  p {
+    color: var(--mat-sys-on-surface-variant);
+    font: var(--mat-sys-body-small);
+  }
+
+  .muted {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .error {
+    color: var(--mat-sys-error);
+  }
+}
+
+.head__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--tito-space-2);
+}
+
+// The datepicker needs an input to attach to; keep it invisible, under the button.
+.date-anchor {
+  position: relative;
+  display: inline-flex;
+}
+
+.date-anchor__input {
+  position: absolute;
+  inset: auto 0 0;
+  width: 100%;
+  height: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+// ---------- Filters + search ----------
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--tito-space-2);
+}
+
+.filters {
+  display: flex;
+  gap: var(--tito-space-1);
+  overflow-x: auto; // phones: swipe the pills sideways instead of wrapping
+  scrollbar-width: none;
+}
+
+.filters .pill {
+  min-height: 32px;
+  padding: 0 var(--tito-space-2);
+}
+
+.pill[data-status='MissedTimeOut'][aria-pressed='true'] {
+  background: color-mix(in srgb, var(--tito-missed) 12%, transparent);
+  color: var(--tito-missed);
+}
+
+// ---------- Rows: a flat list with dividers ----------
+.rows-head {
+  display: grid;
+  grid-template-columns: $columns;
+  gap: var(--tito-space-3);
+  padding: var(--tito-space-1) var(--tito-space-2);
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-label-small);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: $columns;
+  gap: var(--tito-space-3);
+  align-items: center;
+  min-height: 48px;
+  padding: var(--tito-space-1) var(--tito-space-2);
+  border-bottom: 1px solid color-mix(in srgb, var(--mat-sys-outline-variant) 55%, transparent);
+
+  &:hover {
+    background: var(--mat-sys-surface-container-low);
+  }
+}
+
+.row__person {
+  display: flex;
+  align-items: center;
+  gap: var(--tito-space-2);
+  min-width: 0;
+}
+
+.row__name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+
+  strong,
+  small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  strong {
+    font: var(--mat-sys-label-large);
+    font-weight: 600;
+  }
+
+  small {
+    color: var(--mat-sys-on-surface-variant);
+    font: var(--mat-sys-body-small);
+  }
+}
+
+.row__status {
+  justify-self: start;
+}
+
+.row__cell {
+  font: var(--mat-sys-body-medium);
+  font-variant-numeric: tabular-nums;
+}
+
+// Desktop: the header row labels the columns, so hide the inline labels (still read by screen readers).
+.row__label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.row[data-status='Working'] .row__worked {
+  color: var(--tito-working);
+  font-weight: 600;
+}
+
+.row--skeleton {
+  border-bottom-color: var(--mat-sys-surface-container);
+  background: linear-gradient(
+      90deg,
+      transparent,
+      color-mix(in srgb, var(--mat-sys-surface-container-lowest) 70%, transparent),
+      transparent
+    )
+    0 0 / 200% 100%,
+    var(--mat-sys-surface-container-low);
+  animation: shimmer 1.2s linear infinite;
+}
+
+@keyframes shimmer {
+  to {
+    background-position: -200% 0, 0 0;
+  }
+}
+
+.list-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 36px;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+}
+
+.empty {
+  margin: 0;
+  padding: var(--tito-space-6) var(--tito-space-4);
+  border: 1px dashed var(--mat-sys-outline-variant);
+  border-radius: var(--tito-radius-md);
+  color: var(--mat-sys-on-surface-variant);
+  text-align: center;
+}
+
+// ---------- Phones: two-line rows ----------
+@media (max-width: 719.98px) {
+  .board {
+    padding: var(--tito-space-3);
+  }
+
+  .head__actions {
+    width: 100%;
+  }
+
+  .head__actions .date-anchor {
+    margin-left: auto; // Change Date + refresh stay on the right
+  }
+
+  .search {
+    width: 100%;
+  }
+
+  .filters {
+    flex-wrap: wrap; // every filter visible, no hidden sideways scrolling
+  }
+
+  .rows-head {
+    display: none;
+  }
+
+  .row {
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'person person person status'
+      'in out worked worked';
+    row-gap: 2px;
+    column-gap: var(--tito-space-3);
+    padding: var(--tito-space-2) var(--tito-space-1);
+  }
+
+  .row__person {
+    grid-area: person;
+  }
+
+  .row__status {
+    grid-area: status;
+    justify-self: end;
+  }
+
+  .row__in {
+    grid-area: in;
+    padding-left: 40px; // line up under the name, past the avatar
+  }
+
+  .row__out {
+    grid-area: out;
+  }
+
+  .row__worked {
+    grid-area: worked;
+  }
+
+  .row__cell {
+    color: var(--mat-sys-on-surface-variant);
+    font: var(--mat-sys-body-small);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .row__label {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+  }
+
+  .row[data-status='Absent'] .row__cell {
+    display: none; // nothing to show: keep absent rows one line
+  }
+}
+
+// ---------- Phones only (under 600px) ----------
+@media (max-width: 599.98px) {
+  // Change Date takes the row; the refresh icon sits at its right.
+  .head__actions .date-anchor {
+    flex: 1;
+    margin-left: 0;
+
+    button {
+      width: 100%;
+    }
+  }
+
+  .back-today {
+    flex-basis: 100%; // its own row above Change Date
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .row--skeleton {
+    animation: none;
+  }
+}

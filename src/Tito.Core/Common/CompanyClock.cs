@@ -17,6 +17,10 @@ public sealed class CompanyClock(TimeProvider timeProvider, TimeZoneInfo timeZon
     public DateOnly ToCompanyDate(DateTime utc) =>
         DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(utc, TimeZone));
 
+    /// <summary>The UTC instant when <paramref name="date"/> begins (local midnight) in the company's time zone.</summary>
+    public DateTime StartOfDayUtc(DateOnly date) =>
+        TimeZoneInfo.ConvertTimeToUtc(date.ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified), TimeZone);
+
     /// <summary>Converts a UTC instant to company local wall-clock time.</summary>
     public DateTime ToCompanyTime(DateTime utc) => TimeZoneInfo.ConvertTimeFromUtc(utc, TimeZone);
 }

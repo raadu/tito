@@ -9,10 +9,14 @@ namespace Tito.Api.Features.Employees;
 [Produces("application/json")]
 public sealed class EmployeesController(AttendanceService service) : ControllerBase
 {
-    /// <summary>Every known employee with today's status (Absent / Working / Done) for the /list board.</summary>
+    /// <summary>
+    /// Every employee with their status (Absent / Working / Done / MissedTimeOut) on one day, for the /list board.
+    /// </summary>
+    /// <param name="date">The day to show, e.g. 2026-10-22. Defaults to today; future dates are rejected.</param>
     /// <param name="ct">Cancelled if the client disconnects.</param>
-    [HttpGet("today")]
-    [ProducesResponseType<TodayBoardResponse>(StatusCodes.Status200OK)]
-    public async Task<ActionResult<TodayBoardResponse>> GetToday(CancellationToken ct) =>
-        await service.GetTodayBoardAsync(ct);
+    [HttpGet("board")]
+    [ProducesResponseType<BoardResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<BoardResponse>> GetBoard([FromQuery] DateOnly? date, CancellationToken ct) =>
+        await service.GetBoardAsync(date, ct);
 }

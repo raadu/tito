@@ -1,6 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
+import { provideNativeDateAdapter } from '@angular/material/core';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
@@ -8,22 +9,18 @@ import { Router } from '@angular/router';
 import { finalize } from 'rxjs';
 import { AttendanceClient, AttendanceRequest, AttendanceStatus, AttendanceStatusResponse } from '../../api/api-client';
 import { AttendanceSession } from '../../core/attendance-session';
+import { initials } from '../../core/people';
 import { formatDateOnly, formatDuration, parseDateOnly, secondsBetween } from '../../core/worked-time';
 import { Button } from '../../shared/button/button';
+import { StatusChip } from '../../shared/status-chip/status-chip';
 
 /** Same limit as AttendanceRecord.CommentMaxLength in Tito.Core. */
-export const COMMENT_MAX_LENGTH = 500;
+export const COMMENT_MAX_LENGTH = 200;
 /** How long the success screen stays before returning to Home. */
 export const REDIRECT_SECONDS = 60;
 
 type Step = 'pick-date' | 'details' | 'done'; // a union of string literals: like a tiny enum
 type Action = 'time-in' | 'time-out';
-
-const STATUS_LABELS: Record<AttendanceStatus, string> = {
-  [AttendanceStatus.Absent]: 'Not in yet',
-  [AttendanceStatus.Working]: 'Working',
-  [AttendanceStatus.Done]: 'Done today',
-};
 
 /** Already timed in? Skip the calendar. Already done? Show the summary. */
 function firstStep(status: AttendanceStatus): Step {
@@ -39,9 +36,10 @@ function firstStep(status: AttendanceStatus): Step {
 
 @Component({
   selector: 'app-checkin',
-  imports: [DatePipe, ReactiveFormsModule, MatDatepickerModule, MatFormFieldModule, MatInputModule, Button],
+  imports: [DatePipe, ReactiveFormsModule, MatDatepickerModule, MatFormFieldModule, MatInputModule, Button, StatusChip],
   templateUrl: './checkin.html',
   styleUrl: './checkin.scss',
+  providers: [provideNativeDateAdapter()], // the calendar works with plain JS Dates; lazy-loaded with this page
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Checkin {
@@ -55,12 +53,7 @@ export class Checkin {
   protected readonly status = signal<AttendanceStatusResponse>(this.session.status()!);
   private readonly clockOffsetMs = this.session.clockOffsetMs();
 
-  protected readonly initials = this.employee.fullName
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? '')
-    .join('');
-  protected readonly statusLabel = computed(() => STATUS_LABELS[this.status().status]);
+  protected readonly initials = initials(this.employee.fullName);
 
   /** "Today" comes from the server (company time zone), not from the device. */
   protected readonly today = parseDateOnly(this.status().today);

@@ -5,8 +5,10 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Scalar.AspNetCore;
 using Tito.Api.Configuration;
+using Tito.Api.Development;
 using Tito.Api.ErrorHandling;
 using Tito.Api.Features.Attendance;
+using Tito.Api.Features.Stats;
 using Tito.Core.Common;
 using Tito.Infrastructure.Persistence;
 
@@ -37,6 +39,9 @@ builder.Services.AddSingleton(sp => new CompanyClock(
 
 // ---- Application services ----
 builder.Services.AddScoped<AttendanceService>();       // scoped = one per HTTP request (like DbContext)
+builder.Services.AddScoped<StatsService>();
+if (builder.Environment.IsDevelopment())
+    builder.Services.AddScoped<DemoDataSeeder>();      // demo data generator: never registered in Azure
 
 // ---- Web API ----
 // One JSON setup, applied to BOTH option sets: MVC uses it to (de)serialize controller
@@ -91,6 +96,11 @@ if (app.Environment.IsDevelopment())
     // Apply pending migrations locally. In Azure the pipeline does this (Phase 7).
     await using var scope = app.Services.CreateAsyncScope();
     await scope.ServiceProvider.GetRequiredService<TitoDbContext>().Database.MigrateAsync();
+
+    // POST /api/dev/seed-demo: (re)creates 20 demo employees with Oct-Nov attendance.
+    // Minimal API (a lambda instead of a controller); hidden from the OpenAPI document.
+    app.MapPost("/api/dev/seed-demo", (DemoDataSeeder seeder, CancellationToken ct) => seeder.SeedAsync(ct))
+        .ExcludeFromDescription();
 }
 
 app.UseHttpsRedirection();

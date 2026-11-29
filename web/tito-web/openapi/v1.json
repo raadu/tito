@@ -5,19 +5,131 @@
     "version": "1.0.0"
   },
   "paths": {
-    "/api/employees/today": {
+    "/api/stats": {
       "get": {
         "tags": [
-          "Employees"
+          "Stats"
         ],
-        "summary": "Every known employee with today's status (Absent / Working / Done) for the /list board.",
+        "summary": "Summary, per-day and per-employee statistics for a date range (inclusive).",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "description": "First day, e.g. 2026-11-01. Defaults to 29 days before to.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "Last day, e.g. 2026-11-30. Defaults to today (company time zone).",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TodayBoardResponse"
+                  "$ref": "#/components/schemas/StatsReport"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/stats/leaderboard": {
+      "get": {
+        "tags": [
+          "Stats"
+        ],
+        "summary": "Top-5 lists (most present, most absent, most overtime days, least hours) for a rolling period.",
+        "parameters": [
+          {
+            "name": "period",
+            "in": "query",
+            "description": "Week (7 days), Month (30), Quarter (90) or Year (365), all ending today.",
+            "schema": {
+              "default": "Month",
+              "$ref": "#/components/schemas/LeaderboardPeriod"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Leaderboards"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/employees/board": {
+      "get": {
+        "tags": [
+          "Employees"
+        ],
+        "summary": "Every employee with their status (Absent / Working / Done / MissedTimeOut) on one day, for the /list board.",
+        "parameters": [
+          {
+            "name": "date",
+            "in": "query",
+            "description": "The day to show, e.g. 2026-10-22. Defaults to today; future dates are rejected.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -226,6 +338,28 @@
   },
   "components": {
     "schemas": {
+      "ArrivalBucket": {
+        "required": [
+          "from",
+          "count",
+          "isLate"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "time"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "isLate": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
       "AttendanceRequest": {
         "required": [
           "employeeCode",
@@ -259,7 +393,8 @@
         "enum": [
           "Absent",
           "Working",
-          "Done"
+          "Done",
+          "MissedTimeOut"
         ]
       },
       "AttendanceStatusResponse": {
@@ -331,7 +466,7 @@
         "additionalProperties": false,
         "description": "One employee's state for today. Drives the Time In / Time Out button."
       },
-      "EmployeeTodayResponse": {
+      "BoardEmployeeResponse": {
         "required": [
           "employeeCode",
           "fullName",
@@ -373,6 +508,223 @@
         "additionalProperties": false,
         "description": "One row on the /list status board."
       },
+      "BoardResponse": {
+        "required": [
+          "date",
+          "today",
+          "serverNowUtc",
+          "employees"
+        ],
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "today": {
+            "type": "string",
+            "format": "date"
+          },
+          "serverNowUtc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "employees": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BoardEmployeeResponse"
+            }
+          }
+        },
+        "additionalProperties": false,
+        "description": "The /list board for one day, with server time for live counters."
+      },
+      "DailyStats": {
+        "required": [
+          "date",
+          "isWorkday",
+          "present",
+          "absent",
+          "late",
+          "missedTimeOuts",
+          "averageWorkedMinutes"
+        ],
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "isWorkday": {
+            "type": "boolean"
+          },
+          "present": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "absent": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "late": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "missedTimeOuts": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "averageWorkedMinutes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "EmployeeStats": {
+        "required": [
+          "employeeCode",
+          "fullName",
+          "daysPresent",
+          "daysAbsent",
+          "totalWorkedMinutes",
+          "averageWorkedMinutes",
+          "averageArrival",
+          "lateArrivals",
+          "missedTimeOuts",
+          "overtimeDays"
+        ],
+        "type": "object",
+        "properties": {
+          "employeeCode": {
+            "type": "string"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "daysPresent": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "daysAbsent": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalWorkedMinutes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "averageWorkedMinutes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "averageArrival": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "time"
+          },
+          "lateArrivals": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "missedTimeOuts": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "overtimeDays": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "LeaderboardEntry": {
+        "required": [
+          "employeeCode",
+          "fullName",
+          "value"
+        ],
+        "type": "object",
+        "properties": {
+          "employeeCode": {
+            "type": "string"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "value": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "LeaderboardPeriod": {
+        "enum": [
+          "Week",
+          "Month",
+          "Quarter",
+          "Year"
+        ]
+      },
+      "Leaderboards": {
+        "required": [
+          "period",
+          "from",
+          "to",
+          "mostPresent",
+          "mostAbsent",
+          "mostOvertime",
+          "leastHours"
+        ],
+        "type": "object",
+        "properties": {
+          "period": {
+            "$ref": "#/components/schemas/LeaderboardPeriod"
+          },
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "mostPresent": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeaderboardEntry"
+            }
+          },
+          "mostAbsent": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeaderboardEntry"
+            }
+          },
+          "mostOvertime": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeaderboardEntry"
+            }
+          },
+          "leastHours": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeaderboardEntry"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
       "ProblemDetails": {
         "type": "object",
         "properties": {
@@ -410,35 +762,122 @@
         },
         "additionalProperties": false
       },
-      "TodayBoardResponse": {
+      "StatsReport": {
         "required": [
-          "today",
-          "serverNowUtc",
-          "employees"
+          "summary",
+          "daily",
+          "employees",
+          "arrivals"
         ],
         "type": "object",
         "properties": {
-          "today": {
-            "type": "string",
-            "format": "date"
+          "summary": {
+            "$ref": "#/components/schemas/StatsSummary"
           },
-          "serverNowUtc": {
-            "type": "string",
-            "format": "date-time"
+          "daily": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DailyStats"
+            }
           },
           "employees": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/EmployeeTodayResponse"
+              "$ref": "#/components/schemas/EmployeeStats"
+            }
+          },
+          "arrivals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ArrivalBucket"
             }
           }
         },
-        "additionalProperties": false,
-        "description": "The whole /list board, with server time for live counters."
+        "additionalProperties": false
+      },
+      "StatsSummary": {
+        "required": [
+          "from",
+          "to",
+          "employees",
+          "workdays",
+          "presentDays",
+          "absentDays",
+          "attendanceRate",
+          "averageWorkedMinutes",
+          "averageArrival",
+          "lateArrivals",
+          "missedTimeOuts",
+          "lateAfter"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "employees": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "workdays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "presentDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "absentDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "attendanceRate": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "averageWorkedMinutes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "averageArrival": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "time"
+          },
+          "lateArrivals": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "missedTimeOuts": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "lateAfter": {
+            "type": "string",
+            "format": "time"
+          }
+        },
+        "additionalProperties": false
       }
     }
   },
   "tags": [
+    {
+      "name": "Stats"
+    },
     {
       "name": "Employees"
     },

@@ -12,19 +12,6 @@
   gap: var(--tito-space-3);
 }
 
-.avatar {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-  background: var(--mat-sys-primary-container);
-  color: var(--mat-sys-on-primary-container);
-  font: var(--mat-sys-title-medium);
-  font-weight: 600;
-}
-
 .person__text {
   flex: 1;
   min-width: 0; // lets long names truncate instead of overflowing
@@ -37,46 +24,6 @@
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.chip {
-  --chip: var(--tito-absent);
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: var(--tito-space-1) 10px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--chip) 12%, transparent);
-  color: var(--chip);
-  font: var(--mat-sys-label-medium);
-  font-weight: 600;
-
-  &::before {
-    content: '';
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: currentColor;
-  }
-
-  &[data-status='Working'] {
-    --chip: var(--tito-working);
-
-    &::before {
-      animation: pulse 1.6s ease-in-out infinite;
-    }
-  }
-
-  &[data-status='Done'] {
-    --chip: var(--tito-done);
-  }
-}
-
-@keyframes pulse {
-  50% {
-    opacity: 0.35;
-  }
 }
 
 // ---------- Steps ----------
@@ -116,7 +63,7 @@
   gap: var(--tito-space-1);
   padding: var(--tito-space-5) var(--tito-space-4);
   border: 1px solid color-mix(in srgb, var(--tito-working) 22%, transparent);
-  border-radius: 18px;
+  border-radius: var(--tito-radius-md);
   background: linear-gradient(
     160deg,
     color-mix(in srgb, var(--tito-working) 12%, transparent),
@@ -166,7 +113,7 @@
 
 .done__title {
   margin: 0;
-  font: var(--mat-sys-headline-small);
+  font: var(--mat-sys-title-large);
   font-weight: 600;
 }
 
@@ -234,10 +181,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .chip[data-status='Working']::before {
-    animation: none;
-  }
-
   .redirect__fill {
     transition: none;
   }
