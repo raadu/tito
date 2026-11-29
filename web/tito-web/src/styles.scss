@@ -7,13 +7,52 @@ html {
   @include mat.theme(
     (
       color: (
-        primary: mat.$violet-palette,
-        tertiary: mat.$cyan-palette,
+        primary: mat.$green-palette, // only for its neutral greys; brand colors are set in the COLORS block below
+        tertiary: mat.$azure-palette,
       ),
       typography: Roboto,
       density: 0,
     )
   );
+
+  // ======================================================================================
+  // COLORS: change them here. Every page, button, chart and leaderboard reads these.
+  // (Only the browser-tab icon, public/favicon.svg, has its own copy: SVG files can't read CSS.)
+  // ======================================================================================
+
+  // ---- Brand ----
+  --tito-brand: #2d9966;                    // fills: primary buttons, active tab, selected calendar day
+  --tito-on-brand: #ffffff;                 // text/icons on the brand fill (3.6:1, OK for bold labels)
+  --tito-brand-text: #257e55;               // brand color for text, links, focused fields, icons on white (5.0:1)
+  --tito-brand-tint: #ddf4e9;               // light tint: selected pills, avatars
+  --tito-on-brand-tint: #14432d;            // text on the tint
+
+  // ---- Status (meaning: keep these distinct from the brand) ----
+  --tito-working: #12805c;                  // green
+  --tito-done: #c2410c;                     // orange
+  --tito-absent: #52525b;                   // grey
+  --tito-missed: #b42318;                   // red: forgot to check out
+
+  // ---- Charts (/stats) ----
+  --tito-chart-present: var(--tito-working);
+  --tito-chart-absent: #06b6d4;             // must stay clearly different from the green "present"
+  --tito-chart-late: var(--tito-done);
+  --tito-chart-hours: #2d9966;              // average-hours line
+  --tito-chart-text: #3f4948;
+  --tito-chart-grid: #e6e9e7;
+  --tito-chart-axis: #bec9c8;
+  --tito-chart-tooltip: #102a30;
+
+  // ---- Wire the brand into Angular Material (date pickers, form fields, focus rings) ----
+  --mat-sys-primary: var(--tito-brand-text);
+  --mat-sys-on-primary: #ffffff;
+  --mat-sys-primary-container: var(--tito-brand-tint);
+  --mat-sys-on-primary-container: var(--tito-on-brand-tint);
+  --mat-sys-tertiary: var(--tito-brand);    // background glow, logo gradient
+  --mat-sys-on-tertiary: var(--tito-on-brand);
+  --mat-datepicker-calendar-date-selected-state-background-color: var(--tito-brand);
+  --mat-datepicker-calendar-date-selected-state-text-color: var(--tito-on-brand);
+  --mat-datepicker-calendar-date-selected-disabled-state-background-color: color-mix(in srgb, var(--tito-brand) 45%, transparent);
 
   // ---- TITO design tokens: every gap/padding is a multiple of 4px. ----
   --tito-space-1: 4px;
@@ -23,14 +62,11 @@ html {
   --tito-space-5: 20px;
   --tito-space-6: 24px;
   --tito-space-8: 32px;
-  --tito-radius-md: 14px;
-  --tito-radius-lg: 24px;
+  --tito-radius-sm: 4px;   // chips, small badges
+  --tito-radius-md: 6px;   // buttons, inputs, pills, rows
+  --tito-radius-lg: 10px;  // cards
   --tito-page-width: 440px;
 
-  // Status colors (same meaning on /checkin and, later, the /list board).
-  --tito-working: #12805c;
-  --tito-done: #c2410c;
-  --tito-absent: #52525b;
 }
 
 *,
@@ -67,15 +103,15 @@ body::before {
 .card {
   display: flex;
   flex-direction: column;
-  gap: var(--tito-space-6);
+  gap: var(--tito-space-4);
   width: 100%;
-  padding: var(--tito-space-6);
+  padding: var(--tito-space-4);
   background: var(--mat-sys-surface-container-lowest);
   border: 1px solid color-mix(in srgb, var(--mat-sys-outline-variant) 55%, transparent);
   border-radius: var(--tito-radius-lg);
   box-shadow:
-    0 1px 2px rgb(20 10 40 / 4%),
-    0 16px 40px -12px rgb(20 10 40 / 14%);
+    0 1px 2px rgb(8 51 68 / 5%),
+    0 12px 32px -12px rgb(8 51 68 / 16%);
 }
 
 .card__header {
@@ -86,14 +122,14 @@ body::before {
 
 .card__title {
   margin: 0;
-  font: var(--mat-sys-headline-small);
+  font: var(--mat-sys-title-large);
   font-weight: 600;
-  letter-spacing: -0.01em;
 }
 
 .card__subtitle {
   margin: 0;
   color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
 }
 
 .card__body {
@@ -116,10 +152,118 @@ body::before {
   width: 100%;
 }
 
+// ---------- Avatar: initials in a tinted circle ----------
+.avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
+  font: var(--mat-sys-title-medium);
+  font-weight: 600;
+}
+
+.avatar--xs {
+  width: 32px;
+  height: 32px;
+  font: var(--mat-sys-label-medium);
+  font-weight: 600;
+}
+
+.avatar--sm {
+  width: 40px;
+  height: 40px;
+  font: var(--mat-sys-label-large);
+  font-weight: 600;
+}
+
 @media (max-width: 599.98px) {
   .card {
-    gap: var(--tito-space-5);
-    padding: var(--tito-space-5);
-    border-radius: 20px;
+    gap: var(--tito-space-3);
+    padding: var(--tito-space-3);
+    border-radius: var(--tito-radius-lg);
+  }
+}
+
+// ---------- Pill: rounded toggle button (filters, presets). aria-pressed marks the selected one ----------
+.pill {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--tito-space-2);
+  min-height: 36px;
+  padding: 0 var(--tito-space-3);
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--tito-radius-md);
+  background: var(--mat-sys-surface-container-lowest);
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-label-large);
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease;
+
+  &:hover {
+    background: var(--mat-sys-surface-container);
+  }
+
+  &:focus-visible {
+    outline: 3px solid color-mix(in srgb, var(--mat-sys-primary) 40%, transparent);
+    outline-offset: 2px;
+  }
+
+  &[aria-pressed='true'] {
+    border-color: transparent;
+    background: var(--mat-sys-primary-container);
+    color: var(--mat-sys-on-primary-container);
+    font-weight: 600;
+  }
+}
+
+.pill__count {
+  min-width: 22px;
+  padding: 0 6px;
+  border-radius: var(--tito-radius-sm);
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+// ---------- Select: compact native dropdown (phones get the system picker) ----------
+.select {
+  width: 100%;
+  height: 40px;
+  padding: 0 36px 0 var(--tito-space-3);
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--tito-radius-md);
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24'%3E%3Cpath d='M6 9l6 6 6-6' fill='none' stroke='%233f4948' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+      no-repeat right 12px center,
+    var(--mat-sys-surface-container-lowest);
+  color: var(--mat-sys-on-surface);
+  font: var(--mat-sys-body-large);
+  appearance: none;
+  cursor: pointer;
+
+  &:focus {
+    border-color: var(--mat-sys-primary);
+    outline: none;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--mat-sys-primary) 18%, transparent);
+  }
+}
+
+// ---------- Phone-only / not-on-phone helpers (phones = under 600px wide) ----------
+@media (min-width: 600px) {
+  .only-mobile {
+    display: none !important;
+  }
+}
+
+@media (max-width: 599.98px) {
+  .hide-mobile {
+    display: none !important;
   }
 }

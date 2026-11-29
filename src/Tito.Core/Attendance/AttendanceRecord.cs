@@ -6,7 +6,7 @@ namespace Tito.Core.Attendance;
 /// <summary>One employee's Time In / Time Out for one company-local day.</summary>
 public sealed class AttendanceRecord
 {
-    public const int CommentMaxLength = 500;
+    public const int CommentMaxLength = 200;
 
     private AttendanceRecord() { } // for EF Core
 
@@ -37,6 +37,18 @@ public sealed class AttendanceRecord
     /// <summary>Status for a day that may have no record at all (= Absent).</summary>
     public static AttendanceStatus StatusOf(AttendanceRecord? record) =>
         record?.Status ?? AttendanceStatus.Absent;
+
+    /// <summary>
+    /// Status as seen on <paramref name="today"/>: an open record whose day has already ended
+    /// was never closed, so it's MissedTimeOut rather than Working.
+    /// </summary>
+    public AttendanceStatus StatusOn(DateOnly today) => StatusOn(WorkDate, TimeOutUtc, today);
+
+    /// <summary>Same rule for query results that only have the two columns (no entity).</summary>
+    public static AttendanceStatus StatusOn(DateOnly workDate, DateTime? timeOutUtc, DateOnly today) =>
+        timeOutUtc is not null ? AttendanceStatus.Done
+        : workDate < today ? AttendanceStatus.MissedTimeOut
+        : AttendanceStatus.Working;
 
     /// <summary>Hours worked: up to Time Out if done, otherwise up to <paramref name="nowUtc"/>.</summary>
     public TimeSpan WorkedDuration(DateTime nowUtc)

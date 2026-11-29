@@ -4,7 +4,10 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Mvc;
 using Tito.Api.Features.Attendance;
+using Microsoft.Extensions.DependencyInjection;
 using Tito.Core.Attendance;
+using Tito.Core.Employees;
+using Tito.Infrastructure.Persistence;
 
 namespace Tito.Api.Tests;
 
@@ -59,9 +62,40 @@ public sealed class AttendanceApiTests(TitoApiFactory factory) : IClassFixture<T
         Assert.Equal(135, done.WorkedMinutes);
 
         // 5. The /list board shows the employee as Done
-        var board = await _client.GetFromJsonAsync<TodayBoardResponse>("/api/employees/today", Json);
+        var board = await _client.GetFromJsonAsync<BoardResponse>("/api/employees/board", Json);
+        Assert.Equal(TitoApiFactory.Today, board!.Date);
         var row = Assert.Single(board!.Employees, e => e.EmployeeCode == code);
         Assert.Equal(AttendanceStatus.Done, row.Status);
+    }
+
+    [Fact]
+    public async Task Board_for_a_past_day_shows_missed_time_out_and_only_people_employed_by_then()
+    {
+        // Seed directly: the API only accepts today's Time In. Thu 19 Nov, 08:00 local, never timed out.
+        var code = NewCode();
+        var timeIn = new DateTime(2026, 11, 19, 7, 0, 0, DateTimeKind.Utc);
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<TitoDbContext>();
+            db.AttendanceRecords.Add(new AttendanceRecord(new Employee(code, Name, timeIn), new DateOnly(2026, 11, 19), timeIn, null));
+            await db.SaveChangesAsync();
+        }
+
+        var thursday = await _client.GetFromJsonAsync<BoardResponse>("/api/employees/board?date=2026-11-19", Json);
+        var row = Assert.Single(thursday!.Employees, e => e.EmployeeCode == code);
+        Assert.Equal(AttendanceStatus.MissedTimeOut, row.Status);
+        Assert.Equal(0, row.WorkedMinutes);
+
+        var wednesday = await _client.GetFromJsonAsync<BoardResponse>("/api/employees/board?date=2026-11-18", Json);
+        Assert.DoesNotContain(wednesday!.Employees, e => e.EmployeeCode == code);   // not employed yet
+    }
+
+    [Fact]
+    public async Task Board_rejects_future_dates()
+    {
+        var response = await _client.GetAsync("/api/employees/board?date=2026-11-21");
+
+        await AssertProblem(response, HttpStatusCode.BadRequest, "future date");
     }
 
     [Fact]

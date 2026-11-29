@@ -5,8 +5,9 @@ import { MatInputModule } from '@angular/material/input';
 import { Router } from '@angular/router';
 import { finalize } from 'rxjs';
 import { AttendanceClient } from '../../api/api-client';
-import { AttendanceSession } from '../../core/attendance-session';
+import { AttendanceSession, Employee } from '../../core/attendance-session';
 import { Button } from '../../shared/button/button';
+import { EmployeePicker } from './employee-picker';
 
 /** Same limits as Employee.CodeMaxLength / NameMaxLength in Tito.Core. */
 export const CODE_MAX_LENGTH = 20;
@@ -14,7 +15,7 @@ export const NAME_MAX_LENGTH = 100;
 
 @Component({
   selector: 'app-home',
-  imports: [ReactiveFormsModule, MatFormFieldModule, MatInputModule, Button],
+  imports: [ReactiveFormsModule, MatFormFieldModule, MatInputModule, Button, EmployeePicker],
   templateUrl: './home.html',
   styleUrl: './home.scss',
   changeDetection: ChangeDetectionStrategy.OnPush, // re-render only when signals/inputs change
@@ -35,6 +36,10 @@ export class Home {
     fullName: [this.previous?.fullName ?? '', [Validators.required, Validators.maxLength(NAME_MAX_LENGTH)]],
   });
 
+  /** Code of the employee clicked in the list while their status loads. */
+  protected readonly busyCode = signal<string | null>(null);
+
+  /** The form: for new employees, or anyone not on the list yet. */
   protected submit(): void {
     if (this.form.invalid) {
       this.form.markAllAsTouched(); // show the red error messages
@@ -42,12 +47,22 @@ export class Home {
     }
 
     const { employeeCode, fullName } = this.form.getRawValue();
-    const employee = { employeeCode: employeeCode.trim(), fullName: fullName.trim() };
-
     this.loading.set(true);
+    this.start({ employeeCode: employeeCode.trim(), fullName: fullName.trim() }, () => this.loading.set(false));
+  }
+
+  /** A click on a name in the list: same as filling the form and pressing Continue. */
+  protected pick(employee: Employee): void {
+    this.form.setValue(employee); // show who is being checked in
+    this.busyCode.set(employee.employeeCode);
+    this.start(employee, () => this.busyCode.set(null));
+  }
+
+  /** Loads today's status, remembers it for /checkin and goes there. */
+  private start(employee: Employee, done: () => void): void {
     this.attendance
       .status(employee.employeeCode, employee.fullName)
-      .pipe(finalize(() => this.loading.set(false))) // runs on success AND error, like `finally`
+      .pipe(finalize(done)) // runs on success AND error, like `finally`
       .subscribe({
         next: (status) => {
           this.session.start(employee, status);

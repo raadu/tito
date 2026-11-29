@@ -29,16 +29,17 @@ public sealed record AttendanceStatusResponse(
     DateTime ServerNowUtc);       // lets the browser correct a wrong device clock
 
 /// <summary>One row on the /list status board.</summary>
-public sealed record EmployeeTodayResponse(
+public sealed record BoardEmployeeResponse(
     string EmployeeCode,
     string FullName,
-    AttendanceStatus Status,
+    AttendanceStatus Status,      // MissedTimeOut = timed in on a past day, never timed out
     DateTime? TimeInUtc,
     DateTime? TimeOutUtc,
     int WorkedMinutes);
 
-/// <summary>The whole /list board, with server time for live counters.</summary>
-public sealed record TodayBoardResponse(
-    DateOnly Today,
+/// <summary>The /list board for one day, with server time for live counters.</summary>
+public sealed record BoardResponse(
+    DateOnly Date,                // the day shown
+    DateOnly Today,               // company-local today (Date == Today -> live board)
     DateTime ServerNowUtc,
-    IReadOnlyList<EmployeeTodayResponse> Employees);
+    IReadOnlyList<BoardEmployeeResponse> Employees);

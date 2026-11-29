@@ -1,0 +1,422 @@
+<!-- ---------- Header: title + range controls ---------- -->
+<header class="card head">
+  <div class="head__title">
+    <h1 data-testid="title">{{ title() }}</h1>
+    <p data-testid="subtitle">
+      @if (summary(); as s) {
+        {{ parseDate(s.from) | date: 'd MMM y' }} – {{ parseDate(s.to) | date: 'd MMM y' }} ·
+        {{ s.workdays }} workdays · {{ s.employees }}
+        {{ s.employees === 1 ? 'employee' : 'employees' }}
+        @if (includesToday() && lastUpdated()) {
+          <span class="muted"> · updated {{ lastUpdated() | date: 'HH:mm:ss' }}</span>
+        }
+      } @else {
+        Loading…
+      }
+    </p>
+  </div>
+
+  <div class="head__actions">
+    <!-- Phones: the presets as one dropdown. -->
+    <select
+      class="select only-mobile presets-select"
+      aria-label="Date range"
+      (change)="choosePresetFrom($event)"
+    >
+      @for (p of presets; track p.value) {
+        <option [value]="p.value" [selected]="preset() === p.value">{{ p.title }}</option>
+      }
+      @if (preset() === null) {
+        <option value="" disabled selected>Custom range</option>
+      }
+    </select>
+
+    <div class="presets hide-mobile" role="group" aria-label="Date range">
+      @for (p of presets; track p.value) {
+        <button
+          type="button"
+          class="pill"
+          [attr.aria-pressed]="preset() === p.value"
+          (click)="choosePreset(p.value)"
+        >
+          {{ p.label }}
+        </button>
+      }
+    </div>
+
+    <!-- The range calendar pops up from these hidden inputs; the button just opens it. -->
+    <span class="date-anchor">
+      <button
+        appButton
+        variant="secondary"
+        size="sm"
+        type="button"
+        [attr.aria-pressed]="preset() === null"
+        (click)="picker.open()"
+      >
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+          <rect
+            x="3.5"
+            y="5"
+            width="17"
+            height="15.5"
+            rx="2"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+          />
+          <path
+            d="M3.5 10h17M8 3v4M16 3v4"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+          />
+        </svg>
+        Change dates
+      </button>
+      <mat-date-range-input
+        class="date-anchor__input"
+        [formGroup]="custom"
+        [rangePicker]="picker"
+        [max]="today"
+        aria-hidden="true"
+      >
+        <input matStartDate formControlName="start" tabindex="-1" />
+        <input matEndDate formControlName="end" tabindex="-1" (dateChange)="applyCustom()" />
+      </mat-date-range-input>
+      <mat-date-range-picker #picker />
+    </span>
+
+    <button
+      appButton
+      variant="secondary"
+      size="icon"
+      type="button"
+      (click)="refresh()"
+      [loading]="report.isLoading()"
+      [disabled]="report.isLoading()"
+      aria-label="Refresh"
+      title="Refresh"
+    >
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+        <path
+          d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </svg>
+    </button>
+  </div>
+</header>
+
+@if (report.error()) {
+  <section class="card state" data-testid="error">
+    <p>Couldn't load the statistics.</p>
+    <button appButton variant="secondary" size="sm" type="button" (click)="refresh()">
+      Try again
+    </button>
+  </section>
+} @else {
+  <div class="stack" [class.is-loading]="switching()" [attr.aria-busy]="switching()">
+    <!-- ---------- Summary tiles ---------- -->
+    <div class="tiles">
+      @for (t of tiles(); track t.key) {
+        <section class="tile" [attr.data-tile]="t.key" data-testid="tile">
+          <p class="tile__label">{{ t.label }}</p>
+          <p class="tile__value">{{ t.value }}</p>
+          <p class="tile__note">
+            {{ t.note }}
+            @if (t.note2) {
+              <span class="tile__sep"> · </span><span class="tile__note2">{{ t.note2 }}</span>
+            }
+          </p>
+        </section>
+      } @empty {
+        @for (i of [1, 2, 3, 4, 5]; track i) {
+          <div class="tile tile--skeleton"></div>
+        }
+      }
+    </div>
+
+    <!-- ---------- Leaderboards (own period filter) ---------- -->
+    <app-leaderboards />
+
+    <!-- ---------- Charts ---------- -->
+    <div class="charts">
+      <section class="card chart chart--wide">
+        <header class="section-head">
+          <h2>Daily attendance</h2>
+          <p>People present and absent on each workday</p>
+        </header>
+        @if (hasDays()) {
+          <div class="chart__canvas">
+            <canvas
+              baseChart
+              [type]="'bar'"
+              [data]="attendance().data"
+              [options]="attendance().options"
+              role="img"
+              aria-label="Stacked column chart of people present and absent per day. The employee table below has the totals."
+            ></canvas>
+          </div>
+        } @else {
+          <p class="empty">No workdays in this range yet.</p>
+        }
+      </section>
+
+      <section class="card chart">
+        <header class="section-head">
+          <h2>Average day length</h2>
+          <p>Hours worked per finished day</p>
+        </header>
+        @if (hasDays()) {
+          <div class="chart__canvas">
+            <canvas
+              baseChart
+              [type]="'line'"
+              [data]="hours().data"
+              [options]="hours().options"
+              role="img"
+              aria-label="Line chart of average hours worked per day."
+            ></canvas>
+          </div>
+        } @else {
+          <p class="empty">No finished days in this range yet.</p>
+        }
+      </section>
+
+      <section class="card chart">
+        <header class="section-head">
+          <h2>Arrival times</h2>
+          <p>
+            Arrivals per 30 minutes · late after {{ formatTimeOfDay(summary()?.lateAfter ?? null) }}
+          </p>
+        </header>
+        @if (hasArrivals()) {
+          <div class="chart__canvas">
+            <canvas
+              baseChart
+              [type]="'bar'"
+              [data]="arrivals().data"
+              [options]="arrivals().options"
+              role="img"
+              aria-label="Column chart of arrivals per 30-minute slot, on time and late."
+            ></canvas>
+          </div>
+        } @else {
+          <p class="empty">No arrivals in this range yet.</p>
+        }
+      </section>
+    </div>
+
+    <!-- ---------- Per-employee table ---------- -->
+    <section class="card table-card">
+      <header class="section-head">
+        <h2>By employee</h2>
+        <p>Select a column heading to sort</p>
+      </header>
+
+      <div class="tools">
+        <select
+          class="select only-mobile"
+          aria-label="Filter employees"
+          (change)="setTableFilter($event)"
+        >
+          @for (f of tableFilters(); track f.value) {
+            <option [value]="f.value" [selected]="tableFilter() === f.value">
+              {{ f.label }} ({{ f.count }})
+            </option>
+          }
+        </select>
+        <div class="filters hide-mobile" role="group" aria-label="Filter employees">
+          @for (f of tableFilters(); track f.value) {
+            <button
+              type="button"
+              class="pill"
+              [attr.data-filter]="f.value"
+              [attr.aria-pressed]="tableFilter() === f.value"
+              (click)="tableFilter.set(f.value)"
+            >
+              {{ f.label }}
+              <span class="pill__count">{{ f.count }}</span>
+            </button>
+          }
+        </div>
+        <app-search-box class="search" [(value)]="query" />
+      </div>
+
+      @if (tableRows().length > 0) {
+        <div class="table-scroll">
+          <table
+            mat-table
+            [dataSource]="visibleRows()"
+            matSort
+            matSortDisableClear
+            [matSortActive]="sort().active"
+            [matSortDirection]="sort().direction"
+            (matSortChange)="sort.set($event)"
+          >
+            <ng-container matColumnDef="fullName">
+              <th mat-header-cell *matHeaderCellDef mat-sort-header>Employee</th>
+              <td mat-cell *matCellDef="let e">
+                <div class="person">
+                  <span class="avatar avatar--xs" aria-hidden="true">{{
+                    initials(e.fullName)
+                  }}</span>
+                  <span class="person__text">
+                    <strong>{{ e.fullName }}</strong>
+                    <small>ID {{ e.employeeCode }}</small>
+                  </span>
+                </div>
+              </td>
+            </ng-container>
+
+            <ng-container matColumnDef="daysPresent">
+              <th
+                mat-header-cell
+                *matHeaderCellDef
+                mat-sort-header
+                arrowPosition="before"
+                class="num"
+              >
+                Present
+              </th>
+              <td mat-cell *matCellDef="let e" class="num">{{ e.daysPresent }}</td>
+            </ng-container>
+
+            <ng-container matColumnDef="daysAbsent">
+              <th
+                mat-header-cell
+                *matHeaderCellDef
+                mat-sort-header
+                arrowPosition="before"
+                class="num"
+              >
+                Absent
+              </th>
+              <td mat-cell *matCellDef="let e" class="num">{{ e.daysAbsent }}</td>
+            </ng-container>
+
+            <ng-container matColumnDef="totalWorkedMinutes">
+              <th
+                mat-header-cell
+                *matHeaderCellDef
+                mat-sort-header
+                arrowPosition="before"
+                class="num"
+              >
+                Total
+              </th>
+              <td mat-cell *matCellDef="let e" class="num">
+                {{ formatMinutes(e.totalWorkedMinutes) }}
+              </td>
+            </ng-container>
+
+            <ng-container matColumnDef="averageWorkedMinutes">
+              <th
+                mat-header-cell
+                *matHeaderCellDef
+                mat-sort-header
+                arrowPosition="before"
+                class="num"
+              >
+                Avg day
+              </th>
+              <td mat-cell *matCellDef="let e" class="num">
+                {{ formatMinutes(e.averageWorkedMinutes) }}
+              </td>
+            </ng-container>
+
+            <ng-container matColumnDef="averageArrival">
+              <th
+                mat-header-cell
+                *matHeaderCellDef
+                mat-sort-header
+                arrowPosition="before"
+                class="num"
+              >
+                Avg arrival
+              </th>
+              <td mat-cell *matCellDef="let e" class="num">
+                {{ formatTimeOfDay(e.averageArrival) }}
+              </td>
+            </ng-container>
+
+            <ng-container matColumnDef="lateArrivals">
+              <th
+                mat-header-cell
+                *matHeaderCellDef
+                mat-sort-header
+                arrowPosition="before"
+                class="num"
+              >
+                Late
+              </th>
+              <td mat-cell *matCellDef="let e" class="num">{{ e.lateArrivals }}</td>
+            </ng-container>
+
+            <ng-container matColumnDef="overtimeDays">
+              <th
+                mat-header-cell
+                *matHeaderCellDef
+                mat-sort-header
+                arrowPosition="before"
+                class="num"
+              >
+                Overtime
+              </th>
+              <td mat-cell *matCellDef="let e" class="num">{{ e.overtimeDays }}</td>
+            </ng-container>
+
+            <ng-container matColumnDef="missedTimeOuts">
+              <th
+                mat-header-cell
+                *matHeaderCellDef
+                mat-sort-header
+                arrowPosition="before"
+                class="num"
+              >
+                Forgot
+              </th>
+              <td mat-cell *matCellDef="let e" class="num" [class.missed]="e.missedTimeOuts > 0">
+                {{ e.missedTimeOuts }}
+              </td>
+            </ng-container>
+
+            <tr mat-header-row *matHeaderRowDef="columns"></tr>
+            <tr mat-row *matRowDef="let row; columns: columns" data-testid="employee-row"></tr>
+          </table>
+        </div>
+
+        <footer class="list-foot">
+          <span data-testid="count"
+            >Showing {{ visibleRows().length }} of {{ tableRows().length }}</span
+          >
+          @if (remaining() > 0) {
+            <!-- Scrolling near this loads the next page; the button does the same for keyboard users. -->
+            <button
+              appButton
+              variant="ghost"
+              size="sm"
+              type="button"
+              (appInfiniteScroll)="showMore()"
+              (click)="showMore()"
+            >
+              Show {{ remaining() < 20 ? remaining() : 20 }} more
+            </button>
+          }
+        </footer>
+      } @else if (report.value()) {
+        <p class="empty" data-testid="table-empty">
+          {{
+            employees().length === 0 ? 'No employees in this range.' : 'No one matches this filter.'
+          }}
+        </p>
+      }
+    </section>
+  </div>
+}

@@ -1,5 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { provideNativeDateAdapter } from '@angular/material/core';
 import { Router, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { ABDUL, makeStatus } from '../../../testing/fixtures';
@@ -16,7 +15,6 @@ describe('Checkin', () => {
       imports: [Checkin],
       providers: [
         provideRouter([]),
-        provideNativeDateAdapter(),
         { provide: AttendanceClient, useValue: { timeIn, timeOut } },
       ],
     });

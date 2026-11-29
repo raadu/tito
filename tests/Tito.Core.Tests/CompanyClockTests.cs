@@ -25,4 +25,14 @@ public class CompanyClockTests
 
         Assert.Equal(new DateTime(2026, 11, 20, 10, 30, 0, DateTimeKind.Utc), clock.UtcNow);
     }
+
+    [Theory]
+    [InlineData("2026-10-22", "2026-10-21T22:00:00Z")]   // summer time: Stockholm = UTC+2
+    [InlineData("2026-11-22", "2026-11-21T23:00:00Z")]   // winter time: Stockholm = UTC+1
+    public void Start_of_day_is_local_midnight_in_utc(string date, string expectedUtc)
+    {
+        var clock = new CompanyClock(TimeProvider.System, TimeZoneInfo.FindSystemTimeZoneById("Europe/Stockholm"));
+
+        Assert.Equal(DateTime.Parse(expectedUtc).ToUniversalTime(), clock.StartOfDayUtc(DateOnly.Parse(date)));
+    }
 }

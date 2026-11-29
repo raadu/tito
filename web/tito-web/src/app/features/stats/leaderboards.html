@@ -1,0 +1,68 @@
+<section class="card leaderboards" [class.is-loading]="data.status() === 'loading'">
+  <header class="head">
+    <div class="section-head">
+      <h2>Leaderboards</h2>
+      <p>
+        Top 5 people in the last {{ period() === 'Quarter' ? '90 days' : period().toLowerCase() }}
+      </p>
+    </div>
+    <select class="select only-mobile" aria-label="Leaderboard period" (change)="setPeriod($event)">
+      @for (p of periods; track p.value) {
+        <option [value]="p.value" [selected]="period() === p.value">{{ p.label }}</option>
+      }
+    </select>
+    <div class="periods hide-mobile" role="group" aria-label="Leaderboard period">
+      @for (p of periods; track p.value) {
+        <button
+          type="button"
+          class="pill"
+          [attr.aria-pressed]="period() === p.value"
+          (click)="period.set(p.value)"
+        >
+          {{ p.label }}
+        </button>
+      }
+    </div>
+  </header>
+
+  @if (data.error()) {
+    <p class="empty">Couldn't load the leaderboards.</p>
+  } @else {
+    <div class="grid">
+      @for (board of boards(); track board.key) {
+        <section class="board" [attr.data-board]="board.key" data-testid="leaderboard">
+          <header>
+            <h3>{{ board.title }}</h3>
+            <p>{{ board.note }}</p>
+          </header>
+          @if (board.entries.length > 0) {
+            <ol>
+              @for (e of board.entries; track e.employeeCode; let i = $index) {
+                <li data-testid="leader">
+                  <span class="rank">{{ i + 1 }}</span>
+                  <span class="avatar avatar--xs" aria-hidden="true">{{
+                    initials(e.fullName)
+                  }}</span>
+                  <span class="who">
+                    <strong>{{ e.fullName }}</strong>
+                    <small>ID {{ e.employeeCode }}</small>
+                  </span>
+                  <span class="value">{{ board.format(e.value) }}</span>
+                  <span class="bar" aria-hidden="true"
+                    ><span [style.width.%]="barPercent(board.entries, e.value)"></span
+                  ></span>
+                </li>
+              }
+            </ol>
+          } @else {
+            <p class="none">{{ board.empty }}</p>
+          }
+        </section>
+      } @empty {
+        @for (i of [1, 2, 3, 4]; track i) {
+          <div class="board board--skeleton"></div>
+        }
+      }
+    </div>
+  }
+</section>

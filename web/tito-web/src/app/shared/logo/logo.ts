@@ -7,8 +7,8 @@ import { ChangeDetectionStrategy, Component, booleanAttribute, input } from '@an
     <svg viewBox="0 0 48 48" [attr.width]="size()" [attr.height]="size()" aria-hidden="true">
       <defs>
         <linearGradient id="tito-logo-gradient" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stop-color="var(--mat-sys-primary)" />
-          <stop offset="1" stop-color="var(--mat-sys-tertiary)" />
+          <stop offset="0" stop-color="var(--tito-brand)" />
+          <stop offset="1" stop-color="var(--mat-sys-primary)" />
         </linearGradient>
       </defs>
       <rect width="48" height="48" rx="14" fill="url(#tito-logo-gradient)" />
@@ -35,17 +35,20 @@ import { ChangeDetectionStrategy, Component, booleanAttribute, input } from '@an
     }
     svg {
       flex: none;
+      width: var(--logo-size, var(--logo-default-size)); /* parents can shrink it, e.g. on phones */
+      height: var(--logo-size, var(--logo-default-size));
       filter: drop-shadow(0 4px 10px color-mix(in srgb, var(--mat-sys-primary) 30%, transparent));
     }
     .wordmark {
       font: var(--mat-sys-title-large);
+      font-size: var(--logo-wordmark-size, 1.375rem);
       font-weight: 700;
       letter-spacing: 0.12em;
       color: var(--mat-sys-on-surface);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { role: 'img', '[attr.aria-label]': '"TITO"' },
+  host: { role: 'img', '[attr.aria-label]': '"TITO"', '[style.--logo-default-size.px]': 'size()' },
 })
 export class Logo {
   readonly size = input(40);

@@ -1,0 +1,195 @@
+<section class="card board">
+  <!-- ---------- Header: title + day controls ---------- -->
+  <header class="head">
+    <div class="head__title">
+      <h1 data-testid="title">{{ title() }}</h1>
+      <p>
+        @if (shownDate(); as d) {
+          {{ d | date: 'EEEE, d MMMM y' }}
+        }
+        @if (isToday() && lastUpdated() && !failed()) {
+          <span class="muted"> · updated {{ lastUpdated() | date: 'HH:mm:ss' }}</span>
+        }
+        @if (failed()) {
+          <span class="error" data-testid="updated"> · couldn't refresh, showing last data</span>
+        }
+      </p>
+    </div>
+
+    <div class="head__actions">
+      @if (!isToday()) {
+        <button
+          appButton
+          variant="ghost"
+          size="sm"
+          type="button"
+          class="back-today"
+          (click)="showDate(null)"
+        >
+          Back to today
+        </button>
+      }
+
+      <!-- The calendar pops up from this hidden input; the button just opens it. -->
+      <span class="date-anchor">
+        <button appButton variant="secondary" size="sm" type="button" (click)="picker.open()">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+            <rect
+              x="3.5"
+              y="5"
+              width="17"
+              height="15.5"
+              rx="2"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+            />
+            <path
+              d="M3.5 10h17M8 3v4M16 3v4"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+            />
+          </svg>
+          Change Date
+        </button>
+        <input
+          class="date-anchor__input"
+          [matDatepicker]="picker"
+          [max]="maxDate()"
+          [value]="shownDate()"
+          (dateChange)="pickDate($event.value)"
+          tabindex="-1"
+          aria-hidden="true"
+        />
+        <mat-datepicker #picker />
+      </span>
+
+      <button
+        appButton
+        variant="secondary"
+        size="icon"
+        type="button"
+        (click)="refresh()"
+        [loading]="loading()"
+        [disabled]="loading()"
+        aria-label="Refresh"
+        title="Refresh"
+      >
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+          <path
+            d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- ---------- Filters + search ---------- -->
+  <div class="tools">
+    <!-- Phones: one dropdown instead of a row of pills. -->
+    <select class="select only-mobile" aria-label="Filter by status" (change)="setFilter($event)">
+      @for (f of filters(); track f.value) {
+        <option [value]="f.value" [selected]="filter() === f.value">
+          {{ f.label }} ({{ counts()[f.value] }})
+        </option>
+      }
+    </select>
+
+    <div class="filters hide-mobile" role="group" aria-label="Filter by status">
+      @for (f of filters(); track f.value) {
+        <button
+          type="button"
+          class="pill"
+          [attr.data-status]="f.value"
+          [attr.aria-pressed]="filter() === f.value"
+          (click)="filter.set(f.value)"
+        >
+          {{ f.label }}
+          <span class="pill__count">{{ counts()[f.value] }}</span>
+        </button>
+      }
+    </div>
+
+    <app-search-box class="search" [(value)]="query" />
+  </div>
+
+  <!-- ---------- List ---------- -->
+  @if (board() === null) {
+    <ul class="rows" aria-busy="true" aria-label="Loading">
+      @for (i of [1, 2, 3, 4, 5]; track i) {
+        <li class="row row--skeleton"></li>
+      }
+    </ul>
+  } @else if (rows().length === 0) {
+    <p class="empty" data-testid="empty">
+      @if (counts().all === 0) {
+        No one was employed on this day yet.
+      } @else {
+        No one matches this filter.
+      }
+    </p>
+  } @else {
+    <div class="list">
+      <div class="rows-head" aria-hidden="true">
+        <span>Employee</span>
+        <span>Status</span>
+        <span>In</span>
+        <span>Out</span>
+        <span>Worked</span>
+      </div>
+      <ul class="rows">
+        @for (row of visibleRows(); track row.employeeCode) {
+          <li class="row" [attr.data-status]="row.status" data-testid="row">
+            <div class="row__person">
+              <span class="avatar avatar--xs" aria-hidden="true">{{ row.initials }}</span>
+              <span class="row__name">
+                <strong>{{ row.fullName }}</strong>
+                <small>ID {{ row.employeeCode }}</small>
+              </span>
+            </div>
+            <app-status-chip
+              class="row__status"
+              [status]="row.status"
+              [text]="labels()[row.status]"
+            />
+            <span class="row__cell row__in"
+              ><span class="row__label">In </span
+              >{{ row.timeInUtc ? (row.timeInUtc | date: 'HH:mm') : '—' }}</span
+            >
+            <span class="row__cell row__out"
+              ><span class="row__label">Out </span
+              >{{ row.timeOutUtc ? (row.timeOutUtc | date: 'HH:mm') : '—' }}</span
+            >
+            <span class="row__cell row__worked" data-testid="worked"
+              ><span class="row__label">Worked </span>{{ row.worked }}</span
+            >
+          </li>
+        }
+      </ul>
+    </div>
+
+    <footer class="list-foot">
+      <span data-testid="count">Showing {{ visibleRows().length }} of {{ rows().length }}</span>
+      @if (remaining() > 0) {
+        <!-- Scrolling near this loads the next page; the button does the same for keyboard users. -->
+        <button
+          appButton
+          variant="ghost"
+          size="sm"
+          type="button"
+          (appInfiniteScroll)="showMore()"
+          (click)="showMore()"
+        >
+          Show {{ remaining() < 20 ? remaining() : 20 }} more
+        </button>
+      }
+    </footer>
+  }
+</section>

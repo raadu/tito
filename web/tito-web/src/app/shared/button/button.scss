@@ -1,7 +1,7 @@
 // :host = the <button> this component is attached to.
 :host {
-  --btn-bg: var(--mat-sys-primary);
-  --btn-fg: var(--mat-sys-on-primary);
+  --btn-bg: var(--tito-brand);
+  --btn-fg: var(--tito-on-brand);
   --btn-border: transparent;
 
   position: relative;
@@ -9,7 +9,7 @@
   align-items: center;
   justify-content: center;
   gap: var(--tito-space-2);
-  min-height: 48px; // comfortable touch target on phones
+  min-height: 44px; // comfortable touch target on phones
   padding: 0 var(--tito-space-5);
   border: 1px solid var(--btn-border);
   border-radius: var(--tito-radius-md);
@@ -28,10 +28,24 @@
     transform 60ms ease;
 }
 
+// Compact sizes for toolbars. Still >= 36px: comfortable to click and tap.
+:host([data-size='sm']) {
+  min-height: 36px;
+  padding: 0 var(--tito-space-3);
+  font: var(--mat-sys-label-large);
+  font-weight: 600;
+}
+
+:host([data-size='icon']) {
+  width: 36px;
+  min-height: 36px;
+  padding: 0;
+}
+
 :host([data-variant='primary']) {
   box-shadow:
     0 1px 2px rgb(0 0 0 / 8%),
-    0 6px 16px -4px color-mix(in srgb, var(--mat-sys-primary) 45%, transparent);
+    0 6px 16px -4px color-mix(in srgb, var(--tito-brand) 55%, transparent);
 }
 
 :host([data-variant='secondary']) {
@@ -88,4 +102,19 @@
   to {
     transform: rotate(360deg);
   }
+}
+
+// Content wrapper: a centered flex row, so icons line up with the text (and an icon-only
+// button's icon sits in the exact middle) instead of resting on the text baseline.
+.label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--tito-space-2);
+  line-height: 1;
+}
+
+.label ::ng-deep svg {
+  flex: none;
+  display: block;
 }

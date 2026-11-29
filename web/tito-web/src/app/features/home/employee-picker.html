@@ -1,0 +1,51 @@
+<section class="card picker">
+  <header class="picker__head">
+    <h2>Employees</h2>
+    <p>Tap your name to check in or out</p>
+  </header>
+
+  <app-search-box [(value)]="query" placeholder="Find your name or ID" />
+
+  @if (employees.error()) {
+    <div class="state">
+      <p>Couldn't load the list.</p>
+      <button appButton variant="secondary" size="sm" type="button" (click)="employees.reload()">Try again</button>
+    </div>
+  } @else if (employees.isLoading() && !employees.value()) {
+    <ul class="list" aria-busy="true" aria-label="Loading">
+      @for (i of [1, 2, 3, 4, 5, 6]; track i) {
+        <li class="skeleton"></li>
+      }
+    </ul>
+  } @else if (rows().length === 0) {
+    <p class="state">{{ query() ? 'No one matches.' : 'No employees yet. Use the form to check in.' }}</p>
+  } @else {
+    <!-- A plain scrollable list (no paging): one row per employee. -->
+    <ul class="list" aria-label="Employees">
+      @for (e of rows(); track e.employeeCode) {
+        <li>
+          <button
+            type="button"
+            class="item"
+            data-testid="employee"
+            [attr.data-status]="e.status"
+            [disabled]="busyCode() !== null && busyCode() !== e.employeeCode"
+            [attr.aria-busy]="busyCode() === e.employeeCode"
+            (click)="pick(e.employeeCode, e.fullName)"
+          >
+            <span class="avatar avatar--xs" aria-hidden="true">{{ e.initials }}</span>
+            <span class="who">
+              <strong>{{ e.fullName }}</strong>
+              <small>ID {{ e.employeeCode }}</small>
+            </span>
+            @if (busyCode() === e.employeeCode) {
+              <span class="spinner" aria-label="Checking in"></span>
+            } @else if (statusText[e.status]) {
+              <span class="status">{{ statusText[e.status] }}</span>
+            }
+          </button>
+        </li>
+      }
+    </ul>
+  }
+</section>

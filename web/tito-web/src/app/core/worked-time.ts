@@ -16,6 +16,19 @@ export function formatDuration(totalSeconds: number): string {
   return [hours, minutes, seconds].map((n) => String(n).padStart(2, '0')).join(':');
 }
 
+/** 470 -> "7h 50m", 480 -> "8h", null -> "—". For averages and totals. */
+export function formatMinutes(minutes: number | null): string {
+  if (minutes === null) return '—';
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return h === 0 ? `${m}m` : m === 0 ? `${h}h` : `${h}h ${m}m`;
+}
+
+/** C# TimeOnly JSON "08:51:00" -> "08:51", null -> "—". */
+export function formatTimeOfDay(time: string | null): string {
+  return time === null ? '—' : time.slice(0, 5);
+}
+
 /** "2026-11-27" -> a local Date at midnight (what mat-calendar expects). */
 export function parseDateOnly(isoDate: string): Date {
   const [year, month, day] = isoDate.split('-').map(Number);
@@ -26,4 +39,32 @@ export function parseDateOnly(isoDate: string): Date {
 export function formatDateOnly(date: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+/** 22 -> "22nd", 3 -> "3rd", 11 -> "11th". */
+function ordinal(n: number): string {
+  const teen = n % 100 >= 11 && n % 100 <= 13;
+  const suffix = teen ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[n % 10] ?? 'th';
+  return `${n}${suffix}`;
+}
+
+function monthName(date: Date): string {
+  return date.toLocaleDateString('en-GB', { month: 'long' });
+}
+
+/** "2026-10-22" -> "22nd October" (adds the year if it isn't today's year). */
+export function ordinalDate(isoDate: string, todayIso: string): string {
+  const date = parseDateOnly(isoDate);
+  const year = date.getFullYear() === parseDateOnly(todayIso).getFullYear() ? '' : ` ${date.getFullYear()}`;
+  return `${ordinal(date.getDate())} ${monthName(date)}${year}`;
+}
+
+/** "1st – 22nd October", "22nd October – 4th November", "28th December 2025 – 3rd January". */
+export function ordinalRange(fromIso: string, toIso: string, todayIso: string): string {
+  const from = parseDateOnly(fromIso);
+  const to = parseDateOnly(toIso);
+  if (fromIso === toIso) return ordinalDate(fromIso, todayIso);
+  const sameMonth = from.getFullYear() === to.getFullYear() && from.getMonth() === to.getMonth();
+  const start = sameMonth ? ordinal(from.getDate()) : ordinalDate(fromIso, from.getFullYear() === to.getFullYear() ? toIso : todayIso);
+  return `${start} – ${ordinalDate(toIso, todayIso)}`;
 }

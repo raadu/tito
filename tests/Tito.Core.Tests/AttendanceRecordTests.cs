@@ -66,4 +66,28 @@ public class AttendanceRecordTests
 
         Assert.Equal(DomainError.Validation, ex.Error);
     }
+
+    [Fact]
+    public void Open_record_is_working_today_but_missed_once_the_day_has_ended()
+    {
+        var record = NewRecord();
+
+        Assert.Equal(AttendanceStatus.Working, record.StatusOn(Today));
+        Assert.Equal(AttendanceStatus.MissedTimeOut, record.StatusOn(Today.AddDays(1)));
+
+        record.TimeOut(TimeIn.AddHours(8), null);
+        Assert.Equal(AttendanceStatus.Done, record.StatusOn(Today.AddDays(1)));
+    }
+
+    [Fact]
+    public void Comments_are_limited_to_200_characters()
+    {
+        Assert.Equal(200, NewRecordWithComment(new string('x', 200)).TimeInComment!.Length);
+
+        var ex = Assert.Throws<DomainException>(() => NewRecordWithComment(new string('x', 201)));
+        Assert.Equal(DomainError.Validation, ex.Error);
+    }
+
+    private static AttendanceRecord NewRecordWithComment(string comment) =>
+        new(new Employee("E-1", "Abdul Basit", TimeIn), Today, TimeIn, comment);
 }

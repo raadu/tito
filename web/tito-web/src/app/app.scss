@@ -28,6 +28,43 @@ $topbar-height: 64px;
   }
 }
 
+.nav {
+  display: flex;
+  gap: var(--tito-space-1);
+  margin-left: auto;
+  padding: var(--tito-space-1);
+  border-radius: var(--tito-radius-md);
+  background: color-mix(in srgb, var(--mat-sys-surface-container-lowest) 70%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mat-sys-outline-variant) 50%, transparent);
+}
+
+.nav__link {
+  padding: var(--tito-space-2) var(--tito-space-4);
+  border-radius: var(--tito-radius-sm);
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-label-large);
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
+
+  &:hover {
+    color: var(--mat-sys-on-surface);
+  }
+
+  &:focus-visible {
+    outline: 3px solid color-mix(in srgb, var(--mat-sys-primary) 40%, transparent);
+    outline-offset: 2px;
+  }
+
+  &.active {
+    background: var(--tito-brand);
+    color: var(--tito-on-brand);
+    font-weight: 600;
+  }
+}
+
 // Phones: the card starts right under the bar. Larger screens: the card sits in the
 // middle of the viewport (bottom padding = bar height, so it's truly centered).
 .content {
@@ -46,8 +83,27 @@ $topbar-height: 64px;
 }
 
 @media (max-width: 599.98px) {
+  // Phones: a slimmer bar so the page content starts higher.
   .topbar {
-    height: 56px;
-    padding: 0 var(--tito-space-4);
+    height: 48px;
+    padding: 0 var(--tito-space-3);
+  }
+
+  .brand {
+    --logo-size: 28px;
+    --logo-wordmark-size: 1.0625rem;
+  }
+
+  .nav {
+    padding: 2px;
+  }
+
+  .nav__link {
+    padding: 5px var(--tito-space-2);
+    font: var(--mat-sys-label-medium);
+  }
+
+  .nav__link.active {
+    font-weight: 600;
   }
 }

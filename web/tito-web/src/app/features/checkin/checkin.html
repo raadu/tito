@@ -5,7 +5,7 @@
       <h1 class="person__name">{{ employee.fullName }}</h1>
       <p class="card__subtitle">ID {{ employee.employeeCode }}</p>
     </div>
-    <span class="chip" [attr.data-status]="status().status">{{ statusLabel() }}</span>
+    <app-status-chip [status]="status().status" />
   </header>
 
   <div class="card__body">

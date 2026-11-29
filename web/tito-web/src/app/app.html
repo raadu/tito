@@ -2,6 +2,19 @@
   <a routerLink="/" class="brand" aria-label="TITO home">
     <app-logo [size]="36" wordmark />
   </a>
+
+  <nav class="nav" aria-label="Main">
+    @for (link of links; track link.path) {
+      <a
+        class="nav__link"
+        [routerLink]="link.path"
+        [class.active]="isActive(link)"
+        [attr.aria-current]="isActive(link) ? 'page' : null"
+      >
+        {{ link.label }}
+      </a>
+    }
+  </nav>
 </header>
 
 <main class="content">
