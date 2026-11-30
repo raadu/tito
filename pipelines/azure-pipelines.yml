@@ -17,6 +17,8 @@ pool:
 variables:
   azureServiceConnection: tito-azure # name of the service connection in Project settings
   efRuntime: osx-arm64 # the migration bundle is a native program, built for the agent that runs it
+  # Your Mac already has .NET 10 and Node 24, so skip downloading them (Microsoft-hosted: set to false).
+  selfHostedAgent: true
   # sqlAdminGroupId is set in the pipeline's Variables (UI), so the ID isn't stored in git.
 
 stages:
@@ -28,6 +30,7 @@ stages:
         steps:
           - task: UseDotNet@2
             displayName: Use .NET SDK from global.json
+            condition: ne(variables.selfHostedAgent, true)
             inputs:
               packageType: sdk
               useGlobalJson: true
@@ -74,6 +77,7 @@ stages:
         displayName: Angular test & build
         steps:
           - task: UseNode@1
+            condition: ne(variables.selfHostedAgent, true)
             inputs:
               version: 24.x
 

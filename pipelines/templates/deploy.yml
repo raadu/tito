@@ -96,6 +96,7 @@ jobs:
                 API_URL: $(apiUrl)
 
             - task: UseNode@1
+              condition: ne(variables.selfHostedAgent, true)
               inputs:
                 version: 24.x
 
