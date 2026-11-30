@@ -39,4 +39,13 @@ npm install
 npm test
 ```
 
-Live Link: https://gray-wave-00fb07b0f.4.azurestaticapps.net (free tier: the first visit after a quiet period can take ~30 seconds while the API wakes up)
+# Deployment
+The app runs on Azure free tiers (App Service, Azure SQL, Static Web Apps). The Azure resources are written in Bicep in [infra/](infra/).
+
+An [Azure DevOps pipeline](pipelines/azure-pipelines.yml) deploys it automatically:
+* Every pull request: build and run all tests.
+* Every merge to `main`: build and test, deploy to **Dev**, then deploy to **Prod** after approval.
+
+To deploy by hand instead, follow [infra/README.md](infra/README.md).
+
+Live Link (Dev): https://gray-wave-00fb07b0f.4.azurestaticapps.net (free tier: the first visit after a quiet period can take ~30 seconds while the API wakes up)
