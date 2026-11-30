@@ -1,7 +1,7 @@
 // TITO infrastructure for one environment (e.g. "dev"). Everything uses a free tier.
 //
 //   az deployment sub create --location swedencentral --template-file infra/main.bicep \
-//     --parameters infra/main.bicepparam sqlAdminLogin=<upn> sqlAdminObjectId=<object id>
+//     --parameters infra/dev.bicepparam sqlAdminObjectId=<group object id>
 //
 // Deployed at subscription scope so the resource group is created here too.
 targetScope = 'subscription'
@@ -15,11 +15,15 @@ param location string = 'swedencentral'
 @description('Static Web Apps supports fewer regions, so it gets its own.')
 param staticWebAppLocation string = 'eastus2'
 
-@description('SQL administrator: an Entra user (display name/UPN). Passed on the command line, not stored in git.')
-param sqlAdminLogin string
+@description('SQL administrator: an Entra group (or user) display name.')
+param sqlAdminLogin string = 'tito-sql-admins'
 
-@description('SQL administrator: that user\'s Entra object ID.')
+@description('SQL administrator: that group\'s (or user\'s) Entra object ID. Passed on the command line, not stored in git.')
 param sqlAdminObjectId string
+
+@description('Group (default: you + the pipeline) or User.')
+@allowed(['User', 'Group'])
+param sqlAdminType string = 'Group'
 
 @description('Optional: your public IP, allowed through the SQL firewall so you can run migrations.')
 param clientIp string = ''
@@ -56,6 +60,7 @@ module sql 'modules/sql.bicep' = {
     tags: tags
     adminLogin: sqlAdminLogin
     adminObjectId: sqlAdminObjectId
+    adminPrincipalType: sqlAdminType
     clientIp: clientIp
   }
 }

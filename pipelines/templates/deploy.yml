@@ -1,0 +1,124 @@
+# Deploys one environment (dev or prod) from the Build stage's artifacts.
+# The same steps as infra/README.md, automated.
+
+parameters:
+  - name: environmentName
+    type: string
+
+jobs:
+  - deployment: Deploy
+    displayName: Deploy ${{ parameters.environmentName }}
+    # An Azure DevOps "environment": approvals and deployment history live here.
+    environment: tito-${{ parameters.environmentName }}
+    strategy:
+      runOnce:
+        deploy:
+          # Deployment jobs download every artifact to $(Pipeline.Workspace)/<artifact name>.
+          steps:
+            - task: AzureCLI@2
+              displayName: Create/update Azure resources (Bicep)
+              inputs:
+                azureSubscription: $(azureServiceConnection)
+                scriptType: bash
+                scriptLocation: inlineScript
+                inlineScript: |
+                  set -euo pipefail
+                  outputs=$(az deployment sub create \
+                    --name tito-${{ parameters.environmentName }} \
+                    --location swedencentral \
+                    --template-file $(Pipeline.Workspace)/infra/main.bicep \
+                    --parameters $(Pipeline.Workspace)/infra/${{ parameters.environmentName }}.bicepparam \
+                      sqlAdminObjectId=$(sqlAdminGroupId) \
+                    --query "[properties.outputs.resourceGroup.value, properties.outputs.webAppName.value, properties.outputs.apiUrl.value, properties.outputs.siteUrl.value, properties.outputs.staticWebAppName.value, properties.outputs.sqlServerFqdn.value, properties.outputs.sqlDatabaseName.value]" \
+                    -o tsv)
+                  read -r rg webAppName apiUrl siteUrl swaName sqlFqdn sqlDb <<< "$outputs"
+
+                  # Hand the Bicep outputs to the next steps as pipeline variables.
+                  for name in rg webAppName apiUrl siteUrl swaName sqlFqdn sqlDb; do
+                    echo "$name = ${!name}"
+                    echo "##vso[task.setvariable variable=$name]${!name}"
+                  done
+
+            - task: AzureCLI@2
+              displayName: Update the database (migrations)
+              inputs:
+                azureSubscription: $(azureServiceConnection)
+                scriptType: bash
+                scriptLocation: inlineScript
+                inlineScript: |
+                  set -euo pipefail
+                  server="${SQL_FQDN%%.*}"   # sql-tito-dev-xxxxx.database.windows.net -> sql-tito-dev-xxxxx
+                  ip=$(curl -fsS https://api.ipify.org)
+
+                  # Open the firewall for this agent only while migrating; `trap ... EXIT` closes it even on failure.
+                  az sql server firewall-rule create -g "$RG" -s "$server" -n AllowPipelineAgent \
+                    --start-ip-address "$ip" --end-ip-address "$ip" -o none
+                  trap 'az sql server firewall-rule delete -g "$RG" -s "$server" -n AllowPipelineAgent -o none' EXIT
+
+                  bundle=$(Pipeline.Workspace)/db/efbundle
+                  chmod +x "$bundle" # artifacts don't keep the "executable" flag
+                  conn="Server=tcp:$SQL_FQDN,1433;Database=$SQL_DB;Authentication=Active Directory Default;Encrypt=True;Connect Timeout=120;"
+
+                  # A new firewall rule (or a paused free database) can take a moment, so retry a few times.
+                  for attempt in 1 2 3; do
+                    "$bundle" --connection "$conn" && exit 0
+                    echo "Attempt $attempt failed, retrying in 30s..."
+                    sleep 30
+                  done
+                  exit 1
+              env:
+                RG: $(rg)
+                SQL_FQDN: $(sqlFqdn)
+                SQL_DB: $(sqlDb)
+
+            - task: AzureCLI@2
+              displayName: Deploy the API
+              inputs:
+                azureSubscription: $(azureServiceConnection)
+                scriptType: bash
+                scriptLocation: inlineScript
+                inlineScript: |
+                  set -euo pipefail
+                  az webapp deploy -g "$RG" -n "$WEB_APP" --src-path $(Pipeline.Workspace)/api/api.zip --type zip -o none
+
+                  # Smoke test: the free tier starts slowly, so give /health up to 3 minutes.
+                  for attempt in $(seq 1 18); do
+                    code=$(curl -s -o /dev/null -w '%{http_code}' "$API_URL/health" || true)
+                    if [ "$code" = "200" ]; then echo "API healthy"; exit 0; fi
+                    echo "/health returned $code, waiting..."
+                    sleep 10
+                  done
+                  echo "##vso[task.logissue type=error]API did not become healthy"
+                  exit 1
+              env:
+                RG: $(rg)
+                WEB_APP: $(webAppName)
+                API_URL: $(apiUrl)
+
+            - task: UseNode@1
+              inputs:
+                version: 24.x
+
+            - task: AzureCLI@2
+              displayName: Deploy the Angular app
+              inputs:
+                azureSubscription: $(azureServiceConnection)
+                scriptType: bash
+                scriptLocation: inlineScript
+                inlineScript: |
+                  set -euo pipefail
+                  site=$(Pipeline.Workspace)/web
+
+                  # The only per-environment difference in the Angular build: where the API lives.
+                  printf '{ "apiBaseUrl": "%s" }\n' "$API_URL" > "$site/config.json"
+
+                  token=$(az staticwebapp secrets list -n "$SWA_NAME" -g "$RG" --query properties.apiKey -o tsv)
+                  echo "##vso[task.setsecret]$token" # hide it if it ever appears in the log
+                  SWA_CLI_DEPLOYMENT_TOKEN="$token" npx -y @azure/static-web-apps-cli deploy "$site" --env production
+
+                  curl -fsS -o /dev/null "$SITE_URL/config.json" && echo "Site is up: $SITE_URL"
+              env:
+                RG: $(rg)
+                SWA_NAME: $(swaName)
+                API_URL: $(apiUrl)
+                SITE_URL: $(siteUrl)
