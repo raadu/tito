@@ -1,24 +1,24 @@
 # Deploying TITO to Azure (manual)
-Everything runs on free tiers. Phase 7 automates these steps with Azure DevOps; until then, run them by hand from the repository root.
+Everything runs on free tiers. The pipeline in `pipelines/` runs these steps automatically; this is the manual version, run from the repository root.
 
 # Requirements
 * [Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli), signed in with `az login`
 * .NET 10 SDK and Node.js 24 (same as running locally)
 
 # 1. Create or update the Azure resources
+The SQL admin is the Entra group `tito-sql-admins` (you + the pipeline's identity). Use `prod.bicepparam` for prod.
 ```
-OID=$(az ad signed-in-user show --query id -o tsv)
-UPN=$(az ad signed-in-user show --query userPrincipalName -o tsv)
+GROUP_ID=$(az ad group show --group tito-sql-admins --query id -o tsv)
 IP=$(curl -s https://api.ipify.org)
 
-az deployment sub what-if --location swedencentral --template-file infra/main.bicep \
-  --parameters infra/main.bicepparam sqlAdminLogin="$UPN" sqlAdminObjectId="$OID" clientIp="$IP"
+az deployment sub what-if --name tito-dev --location swedencentral --template-file infra/main.bicep \
+  --parameters infra/dev.bicepparam sqlAdminObjectId="$GROUP_ID" clientIp="$IP"
 
-az deployment sub create --location swedencentral --template-file infra/main.bicep \
-  --parameters infra/main.bicepparam sqlAdminLogin="$UPN" sqlAdminObjectId="$OID" clientIp="$IP"
+az deployment sub create --name tito-dev --location swedencentral --template-file infra/main.bicep \
+  --parameters infra/dev.bicepparam sqlAdminObjectId="$GROUP_ID" clientIp="$IP"
 ```
 * `what-if` only shows what would change. `create` makes the changes and prints the names and URLs used below.
-* The SQL admin (you) and your IP are passed here, not stored in git. Your IP lets you run steps 2 and 3.
+* The group ID and your IP are passed here, not stored in git. Your IP lets you run steps 2 and 3.
 
 # 2. Update the database
 ```
@@ -26,7 +26,7 @@ dotnet ef migrations bundle --project src/Tito.Infrastructure --self-contained -
 ./artifacts/efbundle --connection "Server=tcp:<sqlServerFqdn>,1433;Database=tito;Authentication=Active Directory Default;Encrypt=True;Connect Timeout=120;"
 ```
 
-First deployment only: give the API's Managed Identity read/write access.
+First deployment of each environment only (the pipeline can't do this one): give the API's Managed Identity read/write access.
 ```
 dotnet run infra/scripts/grant-db-access.cs -- <sqlServerFqdn> tito <webAppName>
 ```

@@ -5,11 +5,15 @@ param baseName string
 param uniqueSuffix string
 param tags object
 
-@description('Entra user who administers the server (display name, e.g. their email or UPN).')
+@description('Entra user or group that administers the server (its display name, e.g. a UPN or group name).')
 param adminLogin string
 
-@description('Object ID of that Entra user.')
+@description('Object ID of that user or group.')
 param adminObjectId string
+
+@description('Group = everyone in the group is admin (you + the pipeline). User = one person.')
+@allowed(['User', 'Group'])
+param adminPrincipalType string = 'Group'
 
 @description('Optional: your current public IP, so you can run migrations from your own machine. Empty = no rule.')
 param clientIp string = ''
@@ -24,7 +28,7 @@ resource server 'Microsoft.Sql/servers@2023-08-01' = {
     publicNetworkAccess: 'Enabled' // the free App Service tier can't use private networking
     administrators: {
       administratorType: 'ActiveDirectory'
-      principalType: 'User'
+      principalType: adminPrincipalType
       login: adminLogin
       sid: adminObjectId
       tenantId: tenant().tenantId

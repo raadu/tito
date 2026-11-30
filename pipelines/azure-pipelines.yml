@@ -1,0 +1,116 @@
+# TITO CI/CD: Build & Test -> Deploy Dev -> (your approval) -> Deploy Prod.
+# Pull requests only run Build & Test; merges to main also deploy.
+
+trigger:
+  branches:
+    include: [main]
+
+pr:
+  branches:
+    include: [main]
+
+# Where jobs run. "Default" = the self-hosted agent pool (your Mac).
+# Microsoft-hosted machines instead: `vmImage: ubuntu-latest` (and efRuntime: linux-x64).
+pool:
+  name: Default
+
+variables:
+  azureServiceConnection: tito-azure # name of the service connection in Project settings
+  efRuntime: osx-arm64 # the migration bundle is a native program, built for the agent that runs it
+  # Your Mac already has .NET 10 and Node 24, so skip downloading them (Microsoft-hosted: set to false).
+  selfHostedAgent: true
+  # sqlAdminGroupId is set in the pipeline's Variables (UI), so the ID isn't stored in git.
+
+stages:
+  - stage: Build
+    displayName: Build & Test
+    jobs:
+      - job: Backend
+        displayName: .NET build, test, publish
+        steps:
+          - task: UseDotNet@2
+            displayName: Use .NET SDK from global.json
+            condition: ne(variables.selfHostedAgent, true)
+            inputs:
+              packageType: sdk
+              useGlobalJson: true
+
+          - script: dotnet tool restore
+            displayName: Restore dotnet tools (dotnet-ef)
+
+          - script: dotnet build Tito.slnx -c Release
+            displayName: Build
+
+          # The API tests start a real SQL Server in Docker (Testcontainers), so the agent needs Docker running.
+          - script: dotnet test Tito.slnx -c Release --no-build --logger trx --results-directory $(Agent.TempDirectory)/tests
+            displayName: Test
+
+          - task: PublishTestResults@2
+            displayName: Publish test results
+            condition: succeededOrFailed() # show results even when a test failed
+            inputs:
+              testResultsFormat: VSTest
+              testResultsFiles: '**/*.trx'
+              searchFolder: $(Agent.TempDirectory)/tests
+
+          - script: |
+              set -euo pipefail
+              dotnet publish src/Tito.Api -c Release --no-build -o $(Agent.TempDirectory)/api
+              mkdir -p $(Build.ArtifactStagingDirectory)/api
+              (cd $(Agent.TempDirectory)/api && zip -qr $(Build.ArtifactStagingDirectory)/api/api.zip .)
+            displayName: Publish API (zip)
+
+          - script: >
+              dotnet ef migrations bundle --project src/Tito.Infrastructure
+              --self-contained -r $(efRuntime) -o $(Build.ArtifactStagingDirectory)/db/efbundle --force
+            displayName: Build migration bundle
+
+          # Artifacts = files handed from this stage to the deploy stages ("build once, deploy many").
+          - publish: $(Build.ArtifactStagingDirectory)/api
+            artifact: api
+          - publish: $(Build.ArtifactStagingDirectory)/db
+            artifact: db
+          - publish: infra
+            artifact: infra
+
+      - job: Web
+        displayName: Angular test & build
+        steps:
+          - task: UseNode@1
+            condition: ne(variables.selfHostedAgent, true)
+            inputs:
+              version: 24.x
+
+          - script: npm ci
+            displayName: Install packages
+            workingDirectory: web/tito-web
+
+          - script: npx ng test --watch=false
+            displayName: Test
+            workingDirectory: web/tito-web
+
+          - script: npx ng build
+            displayName: Build
+            workingDirectory: web/tito-web
+
+          - publish: web/tito-web/dist/tito-web/browser
+            artifact: web
+
+  - stage: Dev
+    displayName: Deploy Dev
+    dependsOn: Build
+    # Only after a merge to main, never for pull requests.
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+    jobs:
+      - template: templates/deploy.yml
+        parameters:
+          environmentName: dev
+
+  # Waits for your approval: configured on the "tito-prod" environment in Azure DevOps.
+  - stage: Prod
+    displayName: Deploy Prod
+    dependsOn: Dev
+    jobs:
+      - template: templates/deploy.yml
+        parameters:
+          environmentName: prod
